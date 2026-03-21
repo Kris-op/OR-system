@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Menu</title>
+    <style>
+        :root {
+            --primary: #e67e22;
+            --primary-dark: #d35400;
+            --bg: #f5f5f5;
+            --card-bg: #ffffff;
+            --text: #2c3e50;
+            --muted: #7f8c8d;
+            --border: #e0e0e0;
+            --cart-height: 80px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding-bottom: calc(var(--cart-height) + 20px);
+        }
+
+        /* ── Header ── */
+        .top-bar {
+            background: var(--primary);
+            color: white;
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        .top-bar h1 { font-size: 1.3rem; font-weight: 700; }
+        .table-badge {
+            background: rgba(255,255,255,0.25);
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        /* ── Name Input ── */
+        .name-section {
+            background: var(--card-bg);
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+        .name-section label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+        .name-section input {
+            width: 100%;
+            padding: 12px 14px;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .name-section input:focus { border-color: var(--primary); }
+        .name-section input.error { border-color: #e74c3c; }
+
+        /* ── Menu ── */
+        .menu-wrapper { padding: 20px; }
+
+        .loading, .error-msg {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--muted);
+            font-size: 1rem;
+        }
+        .error-msg { color: #e74c3c; }
+
+        .category-block { margin-bottom: 30px; }
+        .category-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid var(--border);
+        }
+
+        .item-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+        }
+        .item-emoji { font-size: 2.2rem; flex-shrink: 0; line-height: 1; }
+        .item-info { flex: 1; min-width: 0; }
+        .item-name { font-size: 1rem; font-weight: 600; }
+        .item-price { font-size: 0.95rem; color: var(--primary); font-weight: 600; margin-top: 2px; }
+        .item-desc {
+            font-size: 0.82rem;
+            color: var(--muted);
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* ── Qty Controls ── */
+        .qty-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .qty-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid var(--primary);
+            background: transparent;
+            color: var(--primary);
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            font-weight: bold;
+            transition: background 0.15s, color 0.15s;
+        }
+        .qty-btn:hover { background: var(--primary); color: white; }
+        .qty-btn.minus { display: none; }
+        .qty-display {
+            font-size: 1rem;
+            font-weight: 700;
+            min-width: 20px;
+            text-align: center;
+            display: none;
+        }
+
+        /* ── Cart Bar ── */
+        .cart-bar {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            background: var(--text);
+            color: white;
+            padding: 14px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transform: translateY(100%);
+            transition: transform 0.3s ease;
+            z-index: 200;
+            box-shadow: 0 -4px 16px rgba(0,0,0,0.15);
+        }
+        .cart-bar.visible { transform: translateY(0); }
+
+        .cart-info .cart-count { font-size: 0.85rem; color: rgba(255,255,255,0.7); }
+        .cart-info .cart-total { font-size: 1.2rem; font-weight: 700; }
+
+        .place-order-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .place-order-btn:hover { background: var(--primary-dark); }
+        .place-order-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* ── Toast ── */
+        .toast {
+            position: fixed;
+            top: 70px; left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            background: #2ecc71;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            opacity: 0;
+            transition: opacity 0.3s, transform 0.3s;
+            z-index: 300;
+            white-space: nowrap;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        .toast.error { background: #e74c3c; }
+        /* ── Invalid QR Overlay ── */
+        .qr-invalid-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 999;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .qr-invalid-overlay.show { display: flex; }
+        .qr-invalid-card {
+            background: #fff;
+            border-radius: 20px;
+            padding: 40px 32px;
+            text-align: center;
+            max-width: 320px;
+            width: 100%;
+        }
+        .qr-invalid-card .icon { font-size: 3.5rem; margin-bottom: 16px; }
+        .qr-invalid-card h2 { font-size: 1.3rem; font-weight: 800; color: #e74c3c; margin-bottom: 10px; }
+        .qr-invalid-card p { font-size: 0.95rem; color: #7f8c8d; line-height: 1.5; }
+
+        /* ── Closed Overlay ── */
+        .closed-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.82);
+            z-index: 998;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .closed-overlay.show { display: flex; }
+        .closed-card {
+            background: #fff;
+            border-radius: 20px;
+            padding: 40px 32px;
+            text-align: center;
+            max-width: 320px;
+            width: 100%;
+        }
+        .closed-card .icon { font-size: 3.5rem; margin-bottom: 16px; }
+        .closed-card h2 { font-size: 1.3rem; font-weight: 800; color: #2c3e50; margin-bottom: 10px; }
+        .closed-card p  { font-size: 0.95rem; color: #7f8c8d; line-height: 1.5; }
+
+        /* ── Geofence Overlay ── */
+        .geo-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.82);
+            z-index: 997;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .geo-overlay.show { display: flex; }
+        .geo-card {
+            background: #fff;
+            border-radius: 20px;
+            padding: 40px 32px;
+            text-align: center;
+            max-width: 320px;
+            width: 100%;
+        }
+        .geo-card .icon { font-size: 3.5rem; margin-bottom: 16px; }
+        .geo-card h2 { font-size: 1.3rem; font-weight: 800; color: #2c3e50; margin-bottom: 10px; }
+        .geo-card p  { font-size: 0.95rem; color: #7f8c8d; line-height: 1.5; }
+    </style>
+</head>
+<body>
+    <!-- Global Navigation -->
+    <nav class="global-navbar">
+        <a href="index.html">Home</a>
+        <a href="website-menu.html">Website Menu</a>
+        <a href="menu.html?table=1&token=test">QR Menu</a>
+        <a href="manager.html">Manager</a>
+        <a href="kitchen.html">Kitchen</a>
+    </nav>
+    <style>
+    /* Global Navbar Styles */
+    .global-navbar {
+        background: #111318;
+        padding: 12px 20px;
+        display: flex;
+        justify-content: center;
+        gap: 15px;
+        flex-wrap: wrap;
+        border-bottom: 1px solid #2a2e42;
+    }
+    .global-navbar a {
+        color: #f0f2f8;
+        text-decoration: none;
+        font-size: 0.95rem;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 6px;
+        transition: background 0.2s, color 0.2s;
+    }
+    .global-navbar a:hover {
+        background: rgba(230, 126, 34, 0.15);
+        color: #e67e22;
+    }
+    </style>
+
+    <!-- Header -->
+    <div class="top-bar">
+        <h1>Order Food 🍽️</h1>
+        <span class="table-badge" id="table-label">Table —</span>
+    </div>
+
+    <!-- Customer Name -->
+    <div class="name-section">
+        <label for="customer-name">Your Name</label>
+        <input type="text" id="customer-name" placeholder="Enter your name to order" autocomplete="off" />
+    </div>
+
+    <!-- Menu -->
+    <div class="menu-wrapper" id="menu-wrapper">
+        <div class="loading" id="loading-msg">Loading menu... 🍳</div>
+    </div>
+
+    <!-- Cart Bar -->
+    <div class="cart-bar" id="cart-bar">
+        <div class="cart-info">
+            <div class="cart-count" id="cart-count">0 items</div>
+            <div class="cart-total" id="cart-total">₹0.00</div>
+        </div>
+        <button class="place-order-btn" id="place-order-btn">Place Order</button>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Invalid QR Overlay -->
+    <div class="qr-invalid-overlay" id="qr-invalid-overlay">
+        <div class="qr-invalid-card">
+            <div class="icon">🚫</div>
+            <h2>Invalid Access</h2>
+            <p>Invalid access. Please scan QR code.</p>
+        </div>
+    </div>
+
+    <!-- Closed Overlay -->
+    <div class="closed-overlay" id="closed-overlay">
+        <div class="closed-card">
+            <div class="icon">🕑</div>
+            <h2>We're Closed</h2>
+            <p id="closed-msg">We are currently closed.</p>
+        </div>
+    </div>
+
+    <!-- Geofence Overlay -->
+    <div class="geo-overlay" id="geo-overlay">
+        <div class="geo-card">
+            <div class="icon">📍</div>
+            <h2>Outside Range</h2>
+            <p id="geo-msg">You must be inside the café to order.</p>
+        </div>
+    </div>
+
+    <script type="module">
+        import {
+            getURLParams,
+            validateQRToken,
+            checkOpeningHours,
+            checkGeofence,
+            fetchMenuItems,
+            addToCart,
+            increaseQty,
+            decreaseQty,
+            getCartItems,
+            getCartTotal,
+            placeOrder
+        } from './menu.js';
+
+        // ── Init + QR Validation ──────────────────────────────
+        const { table, token } = getURLParams();
+        document.getElementById('table-label').textContent = table ? `Table ${table}` : 'Table —';
+
+        // Validate token before allowing any interaction
+        const isValidQR = await validateQRToken(table, token);
+        if (!isValidQR) {
+            document.getElementById('qr-invalid-overlay').classList.add('show');
+            document.getElementById('customer-name').disabled = true;
+            document.getElementById('place-order-btn').disabled = true;
+        }
+
+        // Check opening hours
+        const { isOpen, message: closedMsg } = await checkOpeningHours();
+        if (!isOpen) {
+            document.getElementById('closed-msg').textContent = closedMsg || 'We are currently closed.';
+            document.getElementById('closed-overlay').classList.add('show');
+            document.getElementById('customer-name').disabled = true;
+            document.getElementById('place-order-btn').disabled = true;
+        }
+
+        // Check geofence (runs in parallel with menu load; can take a few seconds)
+        const { allowed: isInRange, message: geoMsg } = await checkGeofence();
+        if (!isInRange) {
+            document.getElementById('geo-msg').textContent = geoMsg || 'You must be inside the café to order.';
+            document.getElementById('geo-overlay').classList.add('show');
+            document.getElementById('customer-name').disabled = true;
+            document.getElementById('place-order-btn').disabled = true;
+        }
+
+        // ── Toast helper ──────────────────────────────────────
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.className = 'toast' + (isError ? ' error' : '');
+            requestAnimationFrame(() => toast.classList.add('show'));
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // ── Render Cart ───────────────────────────────────────
+        window.renderCart = function (items, total) {
+            const bar = document.getElementById('cart-bar');
+            const countEl = document.getElementById('cart-count');
+            const totalEl = document.getElementById('cart-total');
+
+            const totalItems = items.reduce((s, i) => s + i.quantity, 0);
+            countEl.textContent = `${totalItems} item${totalItems !== 1 ? 's' : ''}`;
+            totalEl.textContent = `₹${total.toFixed(2)}`;
+
+            items.length > 0
+                ? bar.classList.add('visible')
+                : bar.classList.remove('visible');
+
+            // Sync qty UI on cards
+            document.querySelectorAll('.item-card').forEach(card => {
+                const itemId = card.dataset.id;
+                const entry = items.find(i => i.item.id === itemId);
+                const qty = entry ? entry.quantity : 0;
+
+                const minusBtn = card.querySelector('.qty-btn.minus');
+                const plusBtn = card.querySelector('.qty-btn.plus');
+                const display = card.querySelector('.qty-display');
+
+                display.textContent = qty;
+                display.style.display = qty > 0 ? 'block' : 'none';
+                minusBtn.style.display = qty > 0 ? 'flex' : 'none';
+            });
+        };
+
+        // ── Render Menu ───────────────────────────────────────
+        function groupByCategory(items) {
+            return items.reduce((acc, item) => {
+                const cat = item.category || 'Others';
+                if (!acc[cat]) acc[cat] = [];
+                acc[cat].push(item);
+                return acc;
+            }, {});
+        }
+
+        function renderMenu(items) {
+            const wrapper = document.getElementById('menu-wrapper');
+            wrapper.innerHTML = '';
+
+            if (!items.length) {
+                wrapper.innerHTML = '<p class="loading">No items available right now.</p>';
+                return;
+            }
+
+            const grouped = groupByCategory(items);
+
+            for (const [category, catItems] of Object.entries(grouped)) {
+                const block = document.createElement('div');
+                block.className = 'category-block';
+                block.innerHTML = `<h2 class="category-title">${category}</h2>`;
+
+                catItems.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'item-card';
+                    card.dataset.id = item.id;
+
+                    card.innerHTML = `
+                        <span class="item-emoji">${item.emoji || '🍽️'}</span>
+                        <div class="item-info">
+                            <div class="item-name">${item.name}</div>
+                            ${item.description ? `<div class="item-desc">${item.description}</div>` : ''}
+                            <div class="item-price">₹${(item.price || 0).toFixed(2)}</div>
+                        </div>
+                        <div class="qty-control">
+                            <button class="qty-btn minus" data-id="${item.id}">−</button>
+                            <span class="qty-display">0</span>
+                            <button class="qty-btn plus" data-id="${item.id}">+</button>
+                        </div>
+                    `;
+
+                    card.querySelector('.qty-btn.plus').addEventListener('click', () => {
+                        const cartItems = getCartItems();
+                        const existing = cartItems.find(i => i.item.id === item.id);
+                        existing ? increaseQty(item.id) : addToCart(item);
+                    });
+
+                    card.querySelector('.qty-btn.minus').addEventListener('click', () => {
+                        decreaseQty(item.id);
+                    });
+
+                    block.appendChild(card);
+                });
+
+                wrapper.appendChild(block);
+            }
+        }
+
+        // ── Load Menu ─────────────────────────────────────────
+        try {
+            const items = await fetchMenuItems();
+            document.getElementById('loading-msg')?.remove();
+            renderMenu(items);
+        } catch (err) {
+            document.getElementById('loading-msg').textContent = '⚠️ Could not load menu. Please refresh.';
+            document.getElementById('loading-msg').className = 'error-msg';
+            console.error(err);
+        }
+
+        // ── Place Order ───────────────────────────────────────
+        document.getElementById('place-order-btn').addEventListener('click', async () => {
+            // Double-check QR validity before placing
+            if (!isValidQR) {
+                document.getElementById('qr-invalid-overlay').classList.add('show');
+                return;
+            }
+
+            const nameInput = document.getElementById('customer-name');
+            const name = nameInput.value.trim();
+
+            if (!name) {
+                nameInput.classList.add('error');
+                nameInput.focus();
+                showToast('Please enter your name first.', true);
+                return;
+            }
+            nameInput.classList.remove('error');
+
+            const btn = document.getElementById('place-order-btn');
+            btn.disabled = true;
+            btn.textContent = 'Placing...';
+
+            try {
+                const orderId = await placeOrder(name, table);
+                showToast('✅ Order placed successfully!');
+                // Reset UI
+                document.querySelectorAll('.qty-display').forEach(el => el.style.display = 'none');
+                document.querySelectorAll('.qty-btn.minus').forEach(el => el.style.display = 'none');
+                document.getElementById('cart-bar').classList.remove('visible');
+            } catch (err) {
+                showToast(err.message || 'Failed to place order.', true);
+                console.error(err);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Place Order';
+            }
+        });
+    </script>
+</body>
+</html>

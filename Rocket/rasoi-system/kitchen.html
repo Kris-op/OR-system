@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kitchen — Rasoi</title>
+    <style>
+        :root {
+            --bg:      #111318;
+            --surface: #1c1f2b;
+            --border:  #2a2e42;
+            --text:    #f0f2f8;
+            --muted:   #6b7280;
+            --green:   #22c55e;
+            --orange:  #f97316;
+            --red:     #ef4444;
+            --blue:    #3b82f6;
+            --yellow:  #eab308;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        /* ── Login ── */
+        #login-screen {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        .login-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 44px 38px;
+            width: 100%;
+            max-width: 340px;
+            text-align: center;
+        }
+
+        .login-logo { font-size: 3rem; margin-bottom: 14px; }
+
+        .login-card h1 { font-size: 1.6rem; font-weight: 800; margin-bottom: 6px; }
+        .login-card h1 span { color: var(--orange); }
+        .login-card p { color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
+
+        .pin-input {
+            width: 100%;
+            padding: 16px 18px;
+            background: var(--border);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            color: var(--text);
+            font-size: 1.8rem;
+            font-weight: 700;
+            text-align: center;
+            letter-spacing: 10px;
+            outline: none;
+            transition: border-color 0.2s;
+            margin-bottom: 14px;
+        }
+        .pin-input:focus { border-color: var(--orange); }
+        .pin-input.error { border-color: var(--red); animation: shake 0.3s ease; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25%       { transform: translateX(-8px); }
+            75%       { transform: translateX(8px); }
+        }
+
+        .pin-submit {
+            width: 100%;
+            padding: 15px;
+            background: var(--orange);
+            border: none;
+            border-radius: 12px;
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 800;
+            cursor: pointer;
+            margin-bottom: 12px;
+            transition: opacity 0.2s;
+        }
+        .pin-submit:hover { opacity: 0.85; }
+
+        .pin-error-msg {
+            color: var(--red);
+            font-size: 0.85rem;
+            min-height: 20px;
+        }
+
+        /* ── Dashboard ── */
+        #dashboard { display: none; flex-direction: column; height: 100vh; overflow: hidden; }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 24px;
+            background: var(--surface);
+            border-bottom: 2px solid var(--border);
+            flex-shrink: 0;
+        }
+        .topbar-title { font-size: 1.2rem; font-weight: 800; }
+        .topbar-title span { color: var(--orange); }
+        .topbar-right { display: flex; align-items: center; gap: 14px; }
+        .live-badge { display: flex; align-items: center; gap: 6px; color: var(--green); font-size: 0.82rem; font-weight: 700; }
+        .live-dot { width: 9px; height: 9px; background: var(--green); border-radius: 50%; animation: pulse 1.4s infinite; }
+        @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(1.5)} }
+        .logout-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 7px 16px; border-radius: 8px; font-size: 0.82rem; cursor: pointer; }
+        .logout-btn:hover { border-color: var(--red); color: var(--red); }
+
+        /* Board */
+        .board-wrap { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); overflow: hidden; }
+        .column { display: flex; flex-direction: column; border-right: 2px solid var(--border); overflow: hidden; }
+        .column:last-child { border-right: none; }
+        .col-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 2px solid var(--border); flex-shrink: 0; }
+        .col-header h2 { font-size: 1rem; font-weight: 800; }
+        .col-count { font-size: 1rem; font-weight: 800; padding: 2px 12px; border-radius: 20px; }
+
+        .col-queue .col-header  { border-bottom-color: var(--blue); }
+        .col-queue .col-count   { background: rgba(59,130,246,.15); color: var(--blue); }
+        .col-cooking .col-header{ border-bottom-color: var(--yellow); }
+        .col-cooking .col-count { background: rgba(234,179,8,.15); color: var(--yellow); }
+        .col-ready .col-header  { border-bottom-color: var(--green); }
+        .col-ready .col-count   { background: rgba(34,197,94,.15); color: var(--green); }
+
+        .col-queue  .table-number { color: var(--blue); }
+        .col-cooking .table-number{ color: var(--yellow); }
+        .col-ready  .table-number { color: var(--green); }
+
+        .cards-scroll { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+
+        .order-card { background: var(--surface); border: 2px solid var(--border); border-radius: 16px; padding: 18px; }
+        .order-card.warn  { border-color: var(--orange); }
+        .order-card.alert { border-color: var(--red); }
+
+        .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+        .table-number { font-size: 2.4rem; font-weight: 900; line-height: 1; }
+        .time-badge { font-size: 0.8rem; font-weight: 700; padding: 4px 10px; border-radius: 10px; background: var(--border); color: var(--muted); }
+        .time-badge.warn  { background: rgba(249,115,22,.18); color: var(--orange); }
+        .time-badge.alert { background: rgba(239,68,68,.18); color: var(--red); }
+
+        .card-customer { font-size: 0.9rem; color: var(--muted); font-weight: 600; margin-bottom: 12px; }
+
+        .items-list { list-style: none; border-top: 1px solid var(--border); padding-top: 10px; margin-bottom: 16px; }
+        .items-list li { display: flex; justify-content: space-between; align-items: center; font-size: 1rem; font-weight: 600; padding: 6px 0; border-bottom: 1px solid var(--border); }
+        .items-list li:last-child { border-bottom: none; }
+        .item-qty { background: var(--border); font-size: 0.85rem; font-weight: 800; padding: 2px 10px; border-radius: 8px; }
+
+        .action-btn { width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 1rem; font-weight: 800; cursor: pointer; }
+        .action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .btn-start { background: var(--yellow); color: #000; }
+        .btn-ready { background: var(--green); color: #fff; }
+
+        .col-empty { text-align: center; color: var(--muted); padding: 40px 16px; }
+
+        .toast { position: fixed; bottom: 24px; right: 20px; padding: 12px 20px; border-radius: 12px; font-size: 0.9rem; font-weight: 700; color: #fff; opacity: 0; transform: translateY(10px); transition: all 0.3s; z-index: 999; pointer-events: none; }
+        .toast.show { opacity: 1; transform: translateY(0); }
+        .toast.ok  { background: var(--green); }
+        .toast.err { background: var(--red); }
+
+        @media (max-width: 768px) {
+            .board-wrap { grid-template-columns: 1fr; overflow-y: auto; height: auto; }
+            .column { border-right: none; border-bottom: 2px solid var(--border); min-height: 280px; }
+            #dashboard { height: auto; overflow: auto; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Global Navigation -->
+    <nav class="global-navbar">
+        <a href="index.html">Home</a>
+        <a href="website-menu.html">Website Menu</a>
+        <a href="menu.html?table=1&token=test">QR Menu</a>
+        <a href="manager.html">Manager</a>
+        <a href="kitchen.html">Kitchen</a>
+    </nav>
+    <style>
+    /* Global Navbar Styles */
+    .global-navbar {
+        background: #111318;
+        padding: 12px 20px;
+        display: flex;
+        justify-content: center;
+        gap: 15px;
+        flex-wrap: wrap;
+        border-bottom: 1px solid #2a2e42;
+    }
+    .global-navbar a {
+        color: #f0f2f8;
+        text-decoration: none;
+        font-size: 0.95rem;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 6px;
+        transition: background 0.2s, color 0.2s;
+    }
+    .global-navbar a:hover {
+        background: rgba(230, 126, 34, 0.15);
+        color: #e67e22;
+    }
+    </style>
+
+<!-- Login -->
+<div id="login-screen">
+    <div class="login-card">
+        <div class="login-logo">👨‍🍳</div>
+        <h1>Rasoi <span>Kitchen</span></h1>
+        <p>Enter kitchen PIN to continue</p>
+        <input class="pin-input" id="pin-field" type="password"
+            inputmode="numeric" pattern="[0-9]*" maxlength="4"
+            placeholder="••••" autocomplete="off" />
+        <button class="pin-submit" id="pin-submit">Enter Kitchen →</button>
+        <div class="pin-error-msg" id="pin-error"></div>
+    </div>
+</div>
+
+<!-- Dashboard -->
+<div id="dashboard">
+    <div class="topbar">
+        <div class="topbar-title">Rasoi <span>Kitchen</span></div>
+        <div class="topbar-right">
+            <div class="live-badge"><span class="live-dot"></span> Live</div>
+            <button class="logout-btn" id="logout-btn">Logout</button>
+        </div>
+    </div>
+    <div class="board-wrap">
+        <div class="column col-queue">
+            <div class="col-header"><h2>🔵 Queue</h2><span class="col-count" id="count-new">0</span></div>
+            <div class="cards-scroll" id="col-new"></div>
+        </div>
+        <div class="column col-cooking">
+            <div class="col-header"><h2>🟡 Cooking</h2><span class="col-count" id="count-cooking">0</span></div>
+            <div class="cards-scroll" id="col-cooking"></div>
+        </div>
+        <div class="column col-ready">
+            <div class="col-header"><h2>🟢 Ready</h2><span class="col-count" id="count-ready">0</span></div>
+            <div class="cards-scroll" id="col-ready"></div>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Plain script handles PIN — works without a server -->
+<script>
+    const KITCHEN_PIN = "5678";
+
+    const pinField  = document.getElementById('pin-field');
+    const pinSubmit = document.getElementById('pin-submit');
+    const pinError  = document.getElementById('pin-error');
+
+    function checkPIN() {
+        if (pinField.value === KITCHEN_PIN) {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'flex';
+            loadKitchenModule();
+        } else {
+            pinField.classList.add('error');
+            pinError.textContent = 'Wrong PIN. Try again.';
+            setTimeout(function() {
+                pinField.value = '';
+                pinField.classList.remove('error');
+                pinError.textContent = '';
+                pinField.focus();
+            }, 900);
+        }
+    }
+
+    pinSubmit.addEventListener('click', checkPIN);
+    pinField.addEventListener('keydown', function(e) { if (e.key === 'Enter') checkPIN(); });
+    pinField.addEventListener('input', function() {
+        if (pinField.value.length === 4) setTimeout(checkPIN, 150);
+    });
+    pinField.focus();
+
+    document.getElementById('logout-btn').addEventListener('click', function() {
+        pinField.value = '';
+        pinError.textContent = '';
+        document.getElementById('dashboard').style.display = 'none';
+        document.getElementById('login-screen').style.display = 'flex';
+        pinField.focus();
+    });
+</script>
+
+<!-- Firebase module loaded only AFTER PIN is accepted -->
+<script type="module">
+    import { db } from './firebase.js';
+    import {
+        collection, onSnapshot, doc, updateDoc,
+        query, where, orderBy, Timestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    // Expose to be called by plain script after login
+    window.loadKitchenModule = function() {
+        startListening();
+    };
+
+    // ── Toast ──────────────────────────────────────────────────
+    let toastTimer;
+    function showToast(msg, type) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.className = 'toast ' + (type || 'ok');
+        requestAnimationFrame(() => t.classList.add('show'));
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    // ── Time helpers ───────────────────────────────────────────
+    function minutesSince(ts) {
+        if (!ts) return 0;
+        const d = ts instanceof Timestamp ? ts.toDate() : new Date(ts);
+        return Math.floor((Date.now() - d.getTime()) / 60000);
+    }
+    function formatTime(ts) {
+        if (!ts) return '';
+        const m = minutesSince(ts);
+        if (m < 1)  return 'just now';
+        if (m < 60) return m + 'm ago';
+        return Math.floor(m/60) + 'h ' + (m%60) + 'm ago';
+    }
+    function timeBadgeClass(mins) {
+        if (mins >= 10) return 'alert';
+        if (mins >= 5)  return 'warn';
+        return '';
+    }
+
+    // ── Firestore actions ──────────────────────────────────────
+    async function startCooking(orderId, btn) {
+        btn.disabled = true;
+        try {
+            await updateDoc(doc(db, 'cafes/cafe1/orders', orderId), {
+                status: 'cooking',
+                cookingStartedAt: Timestamp.now(),
+                updatedAt: Timestamp.now()
+            });
+            showToast('Cooking started 🍳');
+        } catch(e) {
+            showToast('Update failed', 'err');
+            btn.disabled = false;
+        }
+    }
+
+    async function markReady(orderId, btn) {
+        btn.disabled = true;
+        try {
+            await updateDoc(doc(db, 'cafes/cafe1/orders', orderId), {
+                status: 'ready',
+                readyAt: Timestamp.now(),
+                updatedAt: Timestamp.now()
+            });
+            showToast('Order ready ✅');
+        } catch(e) {
+            showToast('Update failed', 'err');
+            btn.disabled = false;
+        }
+    }
+
+    // ── Card renderer ──────────────────────────────────────────
+    function makeCard(order) {
+        const mins   = minutesSince(order.createdAt);
+        const tClass = timeBadgeClass(mins);
+        const card   = document.createElement('div');
+        card.className = 'order-card ' + tClass;
+
+        const items = (order.items || []).map(i =>
+            '<li><span>' + (i.emoji || '') + ' ' + i.name + '</span><span class="item-qty">×' + i.quantity + '</span></li>'
+        ).join('');
+
+        let actionBtn = '';
+        if (order.status === 'new') {
+            actionBtn = '<button class="action-btn btn-start" data-id="' + order.id + '">🍳 Start Cooking</button>';
+        } else if (order.status === 'cooking') {
+            actionBtn = '<button class="action-btn btn-ready" data-id="' + order.id + '">✅ Mark Ready</button>';
+        }
+
+        card.innerHTML =
+            '<div class="card-top">' +
+                '<div class="table-number">T' + (order.table || '?') + '</div>' +
+                '<span class="time-badge ' + tClass + '">' + formatTime(order.createdAt) + '</span>' +
+            '</div>' +
+            '<div class="card-customer">👤 ' + (order.customer || 'Guest') + ' · #' + order.id.slice(-4).toUpperCase() + '</div>' +
+            '<ul class="items-list">' + items + '</ul>' +
+            actionBtn;
+
+        const btn = card.querySelector('.action-btn');
+        if (btn) {
+            btn.addEventListener('click', function() {
+                order.status === 'new' ? startCooking(order.id, btn) : markReady(order.id, btn);
+            });
+        }
+        return card;
+    }
+
+    // ── Render columns ─────────────────────────────────────────
+    function renderColumns(grouped) {
+        var defs = {
+            new:     { el: 'col-new',     count: 'count-new' },
+            cooking: { el: 'col-cooking', count: 'count-cooking' },
+            ready:   { el: 'col-ready',   count: 'count-ready' }
+        };
+        for (var status in defs) {
+            var orders = grouped[status] || [];
+            document.getElementById(defs[status].count).textContent = orders.length;
+            var el = document.getElementById(defs[status].el);
+            el.innerHTML = '';
+            if (orders.length === 0) {
+                el.innerHTML = '<div class="col-empty">No orders</div>';
+            } else {
+                orders.forEach(o => el.appendChild(makeCard(o)));
+            }
+        }
+    }
+
+    // ── Real-time listener ─────────────────────────────────────
+    function startListening() {
+        const q = query(
+            collection(db, 'cafes/cafe1/orders'),
+            where('status', 'in', ['new', 'cooking', 'ready']),
+            orderBy('createdAt', 'asc')
+        );
+        onSnapshot(q, snap => {
+            const grouped = { new: [], cooking: [], ready: [] };
+            snap.forEach(d => {
+                const o = { id: d.id, ...d.data() };
+                if (grouped[o.status]) grouped[o.status].push(o);
+            });
+            renderColumns(grouped);
+        });
+    }
+</script>
+
+</body>
+</html>

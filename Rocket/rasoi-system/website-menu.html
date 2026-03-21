@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Our Menu</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Global Navigation -->
+    <nav class="global-navbar">
+        <a href="index.html">Home</a>
+        <a href="website-menu.html">Website Menu</a>
+        <a href="menu.html?table=1&token=test">QR Menu</a>
+        <a href="manager.html">Manager</a>
+        <a href="kitchen.html">Kitchen</a>
+    </nav>
+    <style>
+    /* Global Navbar Styles */
+    .global-navbar {
+        background: #111318;
+        padding: 12px 20px;
+        display: flex;
+        justify-content: center;
+        gap: 15px;
+        flex-wrap: wrap;
+        border-bottom: 1px solid #2a2e42;
+    }
+    .global-navbar a {
+        color: #f0f2f8;
+        text-decoration: none;
+        font-size: 0.95rem;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 6px;
+        transition: background 0.2s, color 0.2s;
+    }
+    .global-navbar a:hover {
+        background: rgba(230, 126, 34, 0.15);
+        color: #e67e22;
+    }
+    </style>
+    <header class="menu-header">
+        <h1>Our Menu</h1>
+        <p>Explore our delicious offerings</p>
+    </header>
+    
+    <main id="menu-container" class="menu-container">
+        <div id="loading" class="loading">Loading menu...</div>
+    </main>
+
+    <script type="module">
+        import { db } from './firebase.js';
+        import { collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+        // Fetch menu items and group by category
+        async function loadMenu() {
+            const container = document.getElementById('menu-container');
+            const loading = document.getElementById('loading');
+            
+            try {
+                const menuRef = collection(db, "cafes/cafe1/menu");
+                // Fetch only items where showOnWebsite is true
+                const q = query(menuRef, where("showOnWebsite", "==", true));
+                const querySnapshot = await getDocs(q);
+                
+                if(querySnapshot.empty) {
+                    loading.textContent = "No menu items available at the moment.";
+                    return;
+                }
+                
+                const itemsByCategory = {};
+                
+                // Group items by category
+                querySnapshot.forEach((doc) => {
+                    const data = doc.data();
+                    const category = data.category || "Other";
+                    
+                    if (!itemsByCategory[category]) {
+                        itemsByCategory[category] = [];
+                    }
+                    itemsByCategory[category].push({ id: doc.id, ...data });
+                });
+                
+                renderMenu(itemsByCategory);
+            } catch (error) {
+                console.error("Error loading menu:", error);
+                loading.textContent = "Error loading menu. Please try again later.";
+            }
+        }
+        
+        function renderMenu(itemsByCategory) {
+            const container = document.getElementById('menu-container');
+            container.innerHTML = '';
+            
+            for (const category in itemsByCategory) {
+                const categorySection = document.createElement('section');
+                categorySection.className = 'menu-category';
+                
+                const categoryTitle = document.createElement('h2');
+                categoryTitle.className = 'category-title';
+                categoryTitle.textContent = category;
+                categorySection.appendChild(categoryTitle);
+                
+                const itemsGrid = document.createElement('div');
+                itemsGrid.className = 'items-grid';
+                
+                itemsByCategory[category].forEach(item => {
+                    const itemCard = document.createElement('div');
+                    // Add sold-out class if item is sold out
+                    itemCard.className = `item-card ${item.soldOut ? 'sold-out' : ''}`;
+                    
+                    const emoji = item.emoji || '🍽️';
+                    const name = item.name || 'Unknown Item';
+                    const description = item.description || '';
+                    const price = item.price !== undefined ? `₹${item.price}` : '';
+                    
+                    itemCard.innerHTML = `
+                        <div class="item-header">
+                            <span class="item-emoji">${emoji}</span>
+                            ${item.soldOut ? '<span class="sold-out-badge">Sold Out</span>' : ''}
+                        </div>
+                        <div class="item-details">
+                            <h3 class="item-name">${name}</h3>
+                            <p class="item-description">${description}</p>
+                            <span class="item-price">${price}</span>
+                        </div>
+                    `;
+                    
+                    itemsGrid.appendChild(itemCard);
+                });
+                
+                categorySection.appendChild(itemsGrid);
+                container.appendChild(categorySection);
+            }
+        }
+
+        // Initialize menu loading
+        loadMenu();
+    </script>
+</body>
+</html>

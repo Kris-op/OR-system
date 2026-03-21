@@ -1,0 +1,17 @@
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyAet26ExmbmYj8Yoo_iDHjj_E2uImny0zM",
+  authDomain: "nirvaan-mvp.firebaseapp.com",
+  projectId: "nirvaan-mvp",
+  storageBucket: "nirvaan-mvp.firebasestorage.app",
+  messagingSenderId: "111925399199",
+  appId: "1:111925399199:web:5d78852f1815417bb49caa"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);

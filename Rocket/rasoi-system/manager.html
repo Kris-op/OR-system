@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manager Panel — Rasoi</title>
+    <style>
+        :root {
+            --bg:       #0f1117;
+            --surface:  #1a1d27;
+            --surface2: #22263a;
+            --border:   #2e3248;
+            --text:     #e8eaf0;
+            --muted:    #7c8098;
+            --accent:   #6c63ff;
+            --green:    #2ecc71;
+            --yellow:   #f39c12;
+            --blue:     #3498db;
+            --red:      #e74c3c;
+            --purple:   #9b59b6;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        /* ─────────────── PIN LOGIN ─────────────── */
+        #login-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        .login-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 40px 36px;
+            width: 100%;
+            max-width: 360px;
+            text-align: center;
+        }
+
+        .login-logo {
+            font-size: 2.8rem;
+            margin-bottom: 12px;
+        }
+
+        .login-card h1 {
+            font-size: 1.5rem;
+            font-weight: 800;
+            margin-bottom: 6px;
+        }
+
+        .login-card h1 span { color: var(--accent); }
+
+        .login-card p {
+            color: var(--muted);
+            font-size: 0.9rem;
+            margin-bottom: 28px;
+        }
+
+        .pin-input-wrap { margin-bottom: 20px; }
+
+        .pin-input {
+            width: 100%;
+            padding: 16px 18px;
+            background: var(--surface2);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            color: var(--text);
+            font-size: 1.8rem;
+            font-weight: 700;
+            text-align: center;
+            letter-spacing: 10px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .pin-input:focus { border-color: var(--accent); }
+        .pin-input.error { border-color: var(--red); }
+
+        .pin-submit {
+            width: 100%;
+            padding: 14px;
+            background: var(--accent);
+            border: none;
+            border-radius: 12px;
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            margin-bottom: 12px;
+            transition: opacity 0.2s;
+        }
+        .pin-submit:hover { opacity: 0.85; }
+
+        .pin-error-msg {
+            color: var(--red);
+            font-size: 0.85rem;
+            height: 20px;
+            margin-top: 4px;
+        }
+
+        /* ─────────────── DASHBOARD ─────────────── */
+        #dashboard { display: none; }
+
+        /* Top Bar */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 24px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .topbar-title { font-size: 1.1rem; font-weight: 800; }
+        .topbar-title span { color: var(--accent); }
+
+        .topbar-right { display: flex; align-items: center; gap: 14px; }
+
+        .live-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            color: var(--green);
+            font-weight: 600;
+        }
+
+        .live-dot {
+            width: 8px; height: 8px;
+            background: var(--green);
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50%       { opacity: 0.4; transform: scale(1.5); }
+        }
+
+        .logout-btn {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: color 0.2s, border-color 0.2s;
+        }
+
+        .logout-btn:hover { color: var(--red); border-color: var(--red); }
+
+        /* Stats Bar */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .stat-cell {
+            padding: 16px 20px;
+            border-right: 1px solid var(--border);
+            position: relative;
+        }
+
+        .stat-cell:last-child { border-right: none; }
+
+        .stat-cell::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            height: 3px;
+        }
+
+        .stat-cell.s-new::after      { background: var(--blue); }
+        .stat-cell.s-cooking::after  { background: var(--yellow); }
+        .stat-cell.s-ready::after    { background: var(--green); }
+        .stat-cell.s-delivered::after{ background: var(--purple); }
+        .stat-cell.s-revenue::after  { background: var(--accent); }
+
+        .stat-label {
+            font-size: 0.72rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin-bottom: 6px;
+        }
+
+        .stat-value {
+            font-size: 1.9rem;
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .stat-cell.s-new .stat-value      { color: var(--blue); }
+        .stat-cell.s-cooking .stat-value  { color: var(--yellow); }
+        .stat-cell.s-ready .stat-value    { color: var(--green); }
+        .stat-cell.s-delivered .stat-value{ color: var(--purple); }
+        .stat-cell.s-revenue .stat-value  { color: var(--accent); }
+
+        /* Kanban Board */
+        .board-area { padding: 20px; overflow-x: auto; }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(280px, 1fr));
+            gap: 16px;
+            align-items: start;
+            min-width: 900px;
+        }
+
+        .column {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px;
+        }
+
+        .col-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .col-header h2 {
+            font-size: 0.95rem;
+            font-weight: 700;
+        }
+
+        .col-count {
+            background: var(--surface2);
+            color: var(--muted);
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+
+        /* Order Card */
+        .order-card {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 10px;
+            animation: slideIn 0.2s ease;
+            transition: border-color 0.2s;
+        }
+
+        .order-card:hover { border-color: var(--accent); }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .order-id {
+            font-size: 0.72rem;
+            font-family: monospace;
+            color: var(--accent);
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .order-time {
+            font-size: 0.72rem;
+            color: var(--muted);
+        }
+
+        .card-customer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .cust-name { font-size: 1rem; font-weight: 700; }
+
+        .table-chip {
+            background: var(--surface2);
+            color: var(--muted);
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 8px;
+        }
+
+        .card-items {
+            list-style: none;
+            border-top: 1px solid var(--border);
+            padding-top: 8px;
+            margin-bottom: 10px;
+        }
+
+        .card-items li {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.84rem;
+            padding: 3px 0;
+            color: var(--muted);
+        }
+
+        .card-items li .item-name { color: var(--text); }
+
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid var(--border);
+            padding-top: 10px;
+        }
+
+        .order-total { font-size: 1.05rem; font-weight: 800; color: var(--accent); }
+
+        .card-actions { display: flex; gap: 6px; }
+
+        .btn {
+            border: none;
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+        }
+
+        .btn:hover  { opacity: 0.85; }
+        .btn:active { transform: scale(0.96); }
+        .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+        .btn-next   { background: var(--green);  color: #fff; }
+        .btn-cancel { background: transparent; border: 1px solid var(--red); color: var(--red); }
+
+        /* Empty col */
+        .col-empty {
+            text-align: center;
+            color: var(--muted);
+            font-size: 0.88rem;
+            padding: 24px 10px;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 24px; right: 20px;
+            background: var(--green);
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.88rem;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.3s;
+            z-index: 999;
+            pointer-events: none;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+        .toast.err  { background: var(--red); }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .stats-bar { grid-template-columns: repeat(3, 1fr); }
+            .stat-cell:nth-child(4),
+            .stat-cell:nth-child(5) { border-top: 1px solid var(--border); }
+            .board-area { padding: 12px; }
+        }
+
+        /* ───── TAB NAV ───── */
+        .tab-nav {
+            display: flex;
+            gap: 4px;
+            padding: 12px 24px 0;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+        }
+        .tab-btn {
+            background: transparent;
+            border: none;
+            border-bottom: 3px solid transparent;
+            color: var(--muted);
+            font-size: 0.88rem;
+            font-weight: 700;
+            padding: 8px 18px;
+            cursor: pointer;
+            transition: color 0.15s, border-color 0.15s;
+            letter-spacing: 0.3px;
+        }
+        .tab-btn:hover { color: var(--text); }
+        .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        /* ───── MENU EDITOR ───── */
+        .menu-editor-area { padding: 20px; }
+        .menu-editor-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .menu-editor-toolbar h2 { font-size: 1rem; font-weight: 800; }
+        .btn-add-item {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            padding: 9px 18px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .btn-add-item:hover { opacity: 0.85; }
+
+        .menu-table-wrap { overflow-x: auto; }
+        .menu-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.86rem;
+        }
+        .menu-table th {
+            background: var(--surface);
+            color: var(--muted);
+            text-align: left;
+            padding: 10px 14px;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        .menu-table td {
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+        .menu-table tr:hover td { background: var(--surface); }
+        .menu-table tr.sold-out td { opacity: 0.5; }
+
+        .emoji-cell { font-size: 1.6rem; line-height: 1; }
+        .cat-badge {
+            background: var(--surface2);
+            color: var(--muted);
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 8px;
+        }
+
+        /* Toggle switch */
+        .toggle-wrap { display: flex; align-items: center; gap: 8px; }
+        .toggle {
+            position: relative;
+            width: 36px; height: 20px;
+            flex-shrink: 0;
+        }
+        .toggle input { opacity: 0; width: 0; height: 0; }
+        .toggle-slider {
+            position: absolute;
+            inset: 0;
+            background: var(--surface2);
+            border-radius: 20px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .toggle-slider::before {
+            content: '';
+            position: absolute;
+            width: 14px; height: 14px;
+            left: 3px; top: 3px;
+            background: var(--muted);
+            border-radius: 50%;
+            transition: transform 0.2s, background 0.2s;
+        }
+        .toggle input:checked + .toggle-slider { background: var(--accent); }
+        .toggle input:checked + .toggle-slider::before {
+            transform: translateX(16px);
+            background: #fff;
+        }
+        .toggle.tog-warn input:checked + .toggle-slider { background: var(--red); }
+        .toggle.tog-warn input:checked + .toggle-slider::before { background: #fff; }
+
+        .row-actions { display: flex; gap: 6px; }
+        .btn-edit, .btn-del {
+            border: none;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .btn-edit { background: var(--surface2); color: var(--text); }
+        .btn-del  { background: transparent; border: 1px solid var(--red); color: var(--red); }
+        .btn-edit:hover, .btn-del:hover { opacity: 0.75; }
+
+        .menu-loading { color: var(--muted); padding: 30px 0; text-align: center; font-size: 0.9rem; }
+
+        /* ───── ITEM MODAL ───── */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.65);
+            z-index: 500;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .modal-backdrop.show { display: flex; }
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 28px 26px;
+            width: 100%;
+            max-width: 440px;
+        }
+        .modal h3 { font-size: 1.1rem; font-weight: 800; margin-bottom: 20px; }
+        .form-row { margin-bottom: 16px; }
+        .form-row label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+        .form-row input, .form-row select {
+            width: 100%;
+            padding: 10px 12px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text);
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .form-row input:focus, .form-row select:focus { border-color: var(--accent); }
+        .form-row select option { background: var(--surface2); }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .modal-footer { display: flex; gap: 10px; margin-top: 22px; }
+        .btn-save {
+            flex: 1;
+            padding: 12px;
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .btn-save:hover { opacity: 0.85; }
+        .btn-cancel-modal {
+            padding: 12px 18px;
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            border-radius: 10px;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+        .btn-cancel-modal:hover { border-color: var(--muted); }
+
+        /* ───── QR MANAGER ───── */
+        .qr-area { padding: 20px; }
+        .qr-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .qr-toolbar h2 { font-size: 1rem; font-weight: 800; }
+        .qr-gen-row { display: flex; gap: 10px; align-items: center; }
+        .qr-count-input {
+            width: 80px;
+            padding: 9px 12px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text);
+            font-size: 0.9rem;
+            outline: none;
+            text-align: center;
+        }
+        .qr-count-input:focus { border-color: var(--accent); }
+        .btn-gen {
+            background: var(--green);
+            color: #fff;
+            border: none;
+            padding: 9px 18px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .btn-gen:hover { opacity: 0.85; }
+        .btn-gen:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        .tables-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 14px;
+        }
+        .table-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px 18px;
+        }
+        .table-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .table-num { font-size: 1.2rem; font-weight: 800; }
+        .table-token {
+            font-family: monospace;
+            font-size: 0.72rem;
+            color: var(--muted);
+            background: var(--surface2);
+            padding: 3px 8px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            word-break: break-all;
+        }
+        .table-card-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+        .btn-qr {
+            flex: 1;
+            border: none;
+            border-radius: 8px;
+            padding: 7px 10px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.2s;
+            white-space: nowrap;
+        }
+        .btn-qr:hover { opacity: 0.8; }
+        .btn-view-qr  { background: var(--accent);  color: #fff; }
+        .btn-dl-qr    { background: var(--blue);    color: #fff; }
+        .btn-regen    { background: transparent; border: 1px solid var(--yellow); color: var(--yellow); }
+        .btn-regen:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .qr-empty { color: var(--muted); text-align: center; padding: 40px 0; font-size: 0.9rem; }
+
+        /* QR Preview Modal */
+        .qr-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.75);
+            z-index: 600;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .qr-modal-backdrop.show { display: flex; }
+        .qr-modal {
+            background: #fff;
+            border-radius: 20px;
+            padding: 32px 28px;
+            text-align: center;
+            max-width: 320px;
+            width: 100%;
+        }
+        .qr-modal h3 { font-size: 1rem; font-weight: 800; color: #2c3e50; margin-bottom: 6px; }
+        .qr-modal p  { font-size: 0.78rem; color: #7f8c8d; margin-bottom: 18px; word-break: break-all; }
+        #qr-canvas-wrap { display: flex; justify-content: center; margin-bottom: 18px; }
+        .qr-modal-actions { display: flex; gap: 10px; }
+        .btn-qr-dl {
+            flex: 1;
+            padding: 11px;
+            background: var(--blue);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-qr-close {
+            padding: 11px 16px;
+            background: transparent;
+            border: 1px solid #ddd;
+            color: #7f8c8d;
+            border-radius: 10px;
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+    </style>
+    <!-- QR Code library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+    <!-- Global Navigation -->
+    <nav class="global-navbar">
+        <a href="index.html">Home</a>
+        <a href="website-menu.html">Website Menu</a>
+        <a href="menu.html?table=1&token=test">QR Menu</a>
+        <a href="manager.html">Manager</a>
+        <a href="kitchen.html">Kitchen</a>
+    </nav>
+    <style>
+    /* Global Navbar Styles */
+    .global-navbar {
+        background: #111318;
+        padding: 12px 20px;
+        display: flex;
+        justify-content: center;
+        gap: 15px;
+        flex-wrap: wrap;
+        border-bottom: 1px solid #2a2e42;
+    }
+    .global-navbar a {
+        color: #f0f2f8;
+        text-decoration: none;
+        font-size: 0.95rem;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 6px;
+        transition: background 0.2s, color 0.2s;
+    }
+    .global-navbar a:hover {
+        background: rgba(230, 126, 34, 0.15);
+        color: #e67e22;
+    }
+    </style>
+
+<!-- ── PIN LOGIN ──────────────────────────────────────────────── -->
+<div id="login-screen">
+    <div class="login-card">
+        <div class="login-logo">🍽️</div>
+        <h1>Rasoi <span>Manager</span></h1>
+        <p>Enter your PIN to access the dashboard</p>
+
+        <div class="pin-input-wrap">
+            <input
+                class="pin-input"
+                id="pin-field"
+                type="password"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                maxlength="4"
+                placeholder="••••"
+                autocomplete="off"
+            />
+        </div>
+        <button class="pin-submit" id="pin-submit">Unlock →</button>
+        <div class="pin-error-msg" id="pin-error"></div>
+    </div>
+</div>
+
+<!-- ── DASHBOARD ─────────────────────────────────────────────── -->
+<div id="dashboard">
+
+    <!-- Top Bar -->
+    <div class="topbar">
+        <div class="topbar-title">Rasoi <span>Manager</span></div>
+        <div class="topbar-right">
+            <div class="live-badge"><span class="live-dot"></span> Live</div>
+            <button class="logout-btn" id="logout-btn">Logout</button>
+        </div>
+    </div>
+
+    <!-- Tab Nav -->
+    <div class="tab-nav">
+        <button class="tab-btn active" data-tab="orders">📋 Orders</button>
+        <button class="tab-btn" data-tab="menu-editor">🍽️ Menu Editor</button>
+        <button class="tab-btn" data-tab="qr-manager">📲 QR Codes</button>
+    </div>
+
+    <!-- ── TAB: ORDERS ──────────────────────────────────────────── -->
+    <div class="tab-panel active" id="tab-orders">
+
+        <!-- Stats Bar -->
+        <div class="stats-bar">
+            <div class="stat-cell s-new">
+                <div class="stat-label">🆕 New</div>
+                <div class="stat-value" id="s-new">0</div>
+            </div>
+            <div class="stat-cell s-cooking">
+                <div class="stat-label">🍳 Cooking</div>
+                <div class="stat-value" id="s-cooking">0</div>
+            </div>
+            <div class="stat-cell s-ready">
+                <div class="stat-label">✅ Ready</div>
+                <div class="stat-value" id="s-ready">0</div>
+            </div>
+            <div class="stat-cell s-delivered">
+                <div class="stat-label">📦 Delivered</div>
+                <div class="stat-value" id="s-delivered">0</div>
+            </div>
+            <div class="stat-cell s-revenue">
+                <div class="stat-label">💰 Revenue</div>
+                <div class="stat-value" id="s-revenue">₹0</div>
+            </div>
+        </div>
+
+        <!-- Kanban Board -->
+        <div class="board-area">
+            <div class="board" id="board">
+                <!-- Columns injected by JS -->
+            </div>
+        </div>
+
+    </div><!-- /tab-orders -->
+
+    <!-- ── TAB: MENU EDITOR ─────────────────────────────────────── -->
+    <div class="tab-panel" id="tab-menu-editor">
+        <div class="menu-editor-area">
+            <div class="menu-editor-toolbar">
+                <h2>🍽️ Menu Items</h2>
+                <button class="btn-add-item" id="btn-add-item">+ Add Item</button>
+            </div>
+            <div id="menu-list" class="menu-table-wrap">
+                <div class="menu-loading">Loading menu...</div>
+            </div>
+        </div>
+    </div><!-- /tab-menu-editor -->
+
+    <!-- ── TAB: QR MANAGER ─────────────────────────────────────── -->
+    <div class="tab-panel" id="tab-qr-manager">
+        <div class="qr-area">
+            <div class="qr-toolbar">
+                <h2>📲 Table QR Codes</h2>
+                <div class="qr-gen-row">
+                    <input type="number" class="qr-count-input" id="qr-table-count"
+                        value="10" min="1" max="100" />
+                    <button class="btn-gen" id="btn-gen-tables">⚙️ Generate Tables</button>
+                </div>
+            </div>
+            <div id="tables-grid" class="tables-grid">
+                <div class="qr-empty">Loading tables...</div>
+            </div>
+        </div>
+    </div><!-- /tab-qr-manager -->
+</div><!-- /dashboard -->
+
+<!-- QR Preview Modal -->
+<div class="qr-modal-backdrop" id="qr-modal">
+    <div class="qr-modal">
+        <h3 id="qr-modal-table">Table 1</h3>
+        <p  id="qr-modal-url"></p>
+        <div id="qr-canvas-wrap"></div>
+        <div class="qr-modal-actions">
+            <button class="btn-qr-close" id="qr-modal-close">Close</button>
+            <button class="btn-qr-dl"   id="qr-modal-dl">⬇️ Download PNG</button>
+        </div>
+    </div>
+</div>
+
+<!-- Item Edit / Add Modal -->
+<div class="modal-backdrop" id="item-modal">
+    <div class="modal">
+        <h3 id="modal-title">Add Item</h3>
+        <div class="form-grid">
+            <div class="form-row">
+                <label>Emoji</label>
+                <input type="text" id="f-emoji" placeholder="🍕" maxlength="4" />
+            </div>
+            <div class="form-row">
+                <label>Price (₹)</label>
+                <input type="number" id="f-price" placeholder="0" min="0" step="0.5" />
+            </div>
+        </div>
+        <div class="form-row">
+            <label>Name</label>
+            <input type="text" id="f-name" placeholder="Item name" />
+        </div>
+        <div class="form-row">
+            <label>Category</label>
+            <input type="text" id="f-category" placeholder="e.g. Mains, Drinks, Desserts" />
+        </div>
+        <div class="form-grid">
+            <div class="form-row">
+                <label>Show on Website</label>
+                <select id="f-website"><option value="true">Yes</option><option value="false">No</option></select>
+            </div>
+            <div class="form-row">
+                <label>Orderable via QR</label>
+                <select id="f-qr"><option value="true">Yes</option><option value="false">No</option></select>
+            </div>
+        </div>
+        <div class="form-row">
+            <label>Sold Out</label>
+            <select id="f-soldout"><option value="false">No</option><option value="true">Yes</option></select>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-cancel-modal" id="modal-cancel">Cancel</button>
+            <button class="btn-save" id="modal-save">Save Item</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Plain script handles PIN — works without a server -->
+<script>
+    const MANAGER_PIN = "1234"; // ← change this
+
+    const pinField  = document.getElementById('pin-field');
+    const pinSubmit = document.getElementById('pin-submit');
+    const pinError  = document.getElementById('pin-error');
+
+    function checkPIN() {
+        const entered = pinField.value.trim();
+        if (entered === MANAGER_PIN) {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'block';
+            loadManagerModule();
+        } else {
+            pinField.classList.add('error');
+            pinError.textContent = 'Wrong PIN. Try again.';
+            setTimeout(function() {
+                pinField.value = '';
+                pinField.classList.remove('error');
+                pinError.textContent = '';
+                pinField.focus();
+            }, 900);
+        }
+    }
+
+    pinSubmit.addEventListener('click', checkPIN);
+    pinField.addEventListener('keydown', function(e) { if (e.key === 'Enter') checkPIN(); });
+
+    // Auto-check when 4 digits typed
+    pinField.addEventListener('input', function() {
+        if (pinField.value.length === 4) setTimeout(checkPIN, 120);
+    });
+
+    // Focus on load
+    pinField.focus();
+
+    document.getElementById('logout-btn').addEventListener('click', function() {
+        if (window._managerUnsub) window._managerUnsub();
+        pinField.value = '';
+        pinError.textContent = '';
+        document.getElementById('dashboard').style.display = 'none';
+        document.getElementById('login-screen').style.display = 'flex';
+        pinField.focus();
+    });
+</script>
+
+<!-- Firebase module loaded only AFTER PIN is accepted -->
+<script type="module">
+    import { db } from './firebase.js';
+    import {
+        collection, onSnapshot, doc, updateDoc, addDoc, deleteDoc,
+        getDocs, query, orderBy, setDoc, Timestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    // Expose to be called by plain script after login
+    window.loadManagerModule = function() {
+        startListening();
+        initMenuEditor();
+        initQRManager();
+        initTabs();
+    };
+
+    // ── Tab Switching ──────────────────────────────────────────
+    function initTabs() {
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+                btn.classList.add('active');
+                document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+            });
+        });
+    }
+
+    // ── Toast ──────────────────────────────────────────────────
+    function showToast(msg, isErr = false) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.className = 'toast' + (isErr ? ' err' : '');
+        requestAnimationFrame(() => t.classList.add('show'));
+        setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    // ── Status Flow ────────────────────────────────────────────
+    const STATUSES   = ['new', 'cooking', 'ready', 'delivered'];
+    const STATUS_LABELS = {
+        new: '🆕 New', cooking: '🍳 Cooking',
+        ready: '✅ Ready', delivered: '📦 Delivered'
+    };
+    const NEXT_LABEL = {
+        new: '🍳 Cook', cooking: '✅ Ready', ready: '📦 Done'
+    };
+    const NEXT_STATUS = { new: 'cooking', cooking: 'ready', ready: 'delivered' };
+
+    // ── Firestore Actions ──────────────────────────────────────
+    async function moveToNext(orderId, currentStatus) {
+        const next = NEXT_STATUS[currentStatus];
+        if (!next) return;
+        await updateDoc(doc(db, "cafes/cafe1/orders", orderId), {
+            status: next,
+            updatedAt: Timestamp.now()
+        });
+        showToast(`Order moved to ${next}`);
+    }
+
+    async function cancelOrder(orderId) {
+        await updateDoc(doc(db, "cafes/cafe1/orders", orderId), {
+            status: 'cancelled',
+            updatedAt: Timestamp.now()
+        });
+        showToast('Order cancelled', true);
+    }
+
+    // ── Time Ago ───────────────────────────────────────────────
+    function timeAgo(ts) {
+        if (!ts) return '';
+        const d = ts instanceof Timestamp ? ts.toDate() : new Date(ts);
+        const s = Math.floor((Date.now() - d.getTime()) / 1000);
+        if (s < 60)   return `${s}s ago`;
+        if (s < 3600) return `${Math.floor(s/60)}m ago`;
+        return `${Math.floor(s/3600)}h ago`;
+    }
+
+    // ── Render an order card ───────────────────────────────────
+    function makeCard(order) {
+        const div = document.createElement('div');
+        div.className = 'order-card';
+
+        const items = (order.items || []).map(i =>
+            `<li><span class="item-name">${i.emoji || ''} ${i.name}</span><span>×${i.quantity}</span></li>`
+        ).join('');
+
+        const next = NEXT_STATUS[order.status];
+        const canCancel = ['new','cooking','ready'].includes(order.status);
+
+        div.innerHTML = `
+            <div class="card-top">
+                <span class="order-id">#${order.id.slice(-6).toUpperCase()}</span>
+                <span class="order-time">${timeAgo(order.createdAt)}</span>
+            </div>
+            <div class="card-customer">
+                <span class="cust-name">${order.customer || 'Guest'}</span>
+                <span class="table-chip">Table ${order.table || '—'}</span>
+            </div>
+            <ul class="card-items">${items}</ul>
+            <div class="card-footer">
+                <span class="order-total">₹${(order.total || 0).toFixed(2)}</span>
+                <div class="card-actions">
+                    ${next ? `<button class="btn btn-next" data-id="${order.id}" data-status="${order.status}">${NEXT_LABEL[order.status]}</button>` : ''}
+                    ${canCancel ? `<button class="btn btn-cancel" data-id="${order.id}" data-action="cancel">✕</button>` : ''}
+                </div>
+            </div>
+        `;
+
+        // Events
+        const nBtn = div.querySelector('.btn-next');
+        if (nBtn) {
+            nBtn.addEventListener('click', async () => {
+                nBtn.disabled = true;
+                try { await moveToNext(nBtn.dataset.id, nBtn.dataset.status); }
+                catch(e) { showToast('Failed', true); nBtn.disabled = false; }
+            });
+        }
+
+        const cBtn = div.querySelector('.btn-cancel');
+        if (cBtn) {
+            cBtn.addEventListener('click', async () => {
+                if (!confirm('Cancel this order?')) return;
+                cBtn.disabled = true;
+                try { await cancelOrder(cBtn.dataset.id); }
+                catch(e) { showToast('Failed', true); cBtn.disabled = false; }
+            });
+        }
+
+        return div;
+    }
+
+    // ── Render Board ───────────────────────────────────────────
+    function renderBoard(orders) {
+        const board = document.getElementById('board');
+        board.innerHTML = '';
+
+        // Group
+        const grouped = {};
+        STATUSES.forEach(s => grouped[s] = []);
+        orders.forEach(o => {
+            if (grouped[o.status]) grouped[o.status].push(o);
+        });
+
+        // Stats
+        let revenue = 0;
+        orders.forEach(o => {
+            if (o.status === 'delivered') revenue += o.total || 0;
+        });
+        document.getElementById('s-new').textContent      = grouped['new'].length;
+        document.getElementById('s-cooking').textContent  = grouped['cooking'].length;
+        document.getElementById('s-ready').textContent    = grouped['ready'].length;
+        document.getElementById('s-delivered').textContent = grouped['delivered'].length;
+        document.getElementById('s-revenue').textContent  = `₹${revenue.toFixed(0)}`;
+
+        // Columns
+        STATUSES.forEach(status => {
+            const col = document.createElement('div');
+            col.className = 'column';
+
+            col.innerHTML = `
+                <div class="col-header">
+                    <h2>${STATUS_LABELS[status]}</h2>
+                    <span class="col-count">${grouped[status].length}</span>
+                </div>
+            `;
+
+            if (grouped[status].length === 0) {
+                col.innerHTML += `<div class="col-empty">No orders</div>`;
+            } else {
+                grouped[status].forEach(o => col.appendChild(makeCard(o)));
+            }
+
+            board.appendChild(col);
+        });
+    }
+
+    // ── Real-time Listener ─────────────────────────────────────
+    function startListening() {
+        const q = query(
+            collection(db, "cafes/cafe1/orders"),
+            orderBy("createdAt", "desc")
+        );
+        window._managerUnsub = onSnapshot(q, (snap) => {
+            const orders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            renderBoard(orders);
+        });
+    }
+
+    // ══════════════════════════════════════════════════════════
+    // ── MENU EDITOR ───────────────────────────────────────────
+    // ══════════════════════════════════════════════════════════
+    let menuItems = []; // local cache
+    let editingId  = null; // null = new item
+
+    function initMenuEditor() {
+        document.getElementById('btn-add-item').addEventListener('click', () => openModal(null));
+        document.getElementById('modal-cancel').addEventListener('click', closeModal);
+        document.getElementById('item-modal').addEventListener('click', e => {
+            if (e.target === document.getElementById('item-modal')) closeModal();
+        });
+        document.getElementById('modal-save').addEventListener('click', saveItem);
+        loadMenu();
+    }
+
+    async function loadMenu() {
+        const listEl = document.getElementById('menu-list');
+        listEl.innerHTML = '<div class="menu-loading">Loading menu...</div>';
+        try {
+            const snap = await getDocs(collection(db, 'cafes/cafe1/menu'));
+            menuItems = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            menuItems.sort((a, b) => (a.category || '').localeCompare(b.category || '') || (a.name || '').localeCompare(b.name || ''));
+            renderMenuTable();
+        } catch(e) {
+            listEl.innerHTML = '<div class="menu-loading">⚠️ Failed to load menu.</div>';
+            showToast('Failed to load menu', true);
+        }
+    }
+
+    function renderMenuTable() {
+        const listEl = document.getElementById('menu-list');
+        if (!menuItems.length) {
+            listEl.innerHTML = '<div class="menu-loading">No items yet. Add your first item!</div>';
+            return;
+        }
+        const rows = menuItems.map(item => `
+            <tr class="${item.soldOut ? 'sold-out' : ''}" data-id="${item.id}">
+                <td class="emoji-cell">${item.emoji || '🍽️'}</td>
+                <td><strong>${esc(item.name || '—')}</strong></td>
+                <td><span class="cat-badge">${esc(item.category || '—')}</span></td>
+                <td>₹${(item.price || 0).toFixed(2)}</td>
+                <td>
+                    <label class="toggle">
+                        <input type="checkbox" ${item.showOnWebsite ? 'checked' : ''}
+                            data-id="${item.id}" data-field="showOnWebsite">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </td>
+                <td>
+                    <label class="toggle">
+                        <input type="checkbox" ${item.orderableViaQR ? 'checked' : ''}
+                            data-id="${item.id}" data-field="orderableViaQR">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </td>
+                <td>
+                    <label class="toggle tog-warn">
+                        <input type="checkbox" ${item.soldOut ? 'checked' : ''}
+                            data-id="${item.id}" data-field="soldOut">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </td>
+                <td>
+                    <div class="row-actions">
+                        <button class="btn-edit" data-id="${item.id}">✏️ Edit</button>
+                        <button class="btn-del"  data-id="${item.id}">🗑️</button>
+                    </div>
+                </td>
+            </tr>
+        `).join('');
+
+        listEl.innerHTML = `
+            <table class="menu-table">
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th>Name</th>
+                        <th>Category</th>
+                        <th>Price</th>
+                        <th>Website</th>
+                        <th>QR Order</th>
+                        <th>Sold Out</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>`;
+
+        // Toggle listeners
+        listEl.querySelectorAll('input[data-field]').forEach(chk => {
+            chk.addEventListener('change', async () => {
+                const id    = chk.dataset.id;
+                const field = chk.dataset.field;
+                const val   = chk.checked;
+                const local = menuItems.find(m => m.id === id);
+                if (local) local[field] = val; // optimistic
+                chk.closest('tr').classList.toggle('sold-out', field === 'soldOut' && val);
+                try {
+                    await updateDoc(doc(db, 'cafes/cafe1/menu', id), { [field]: val });
+                    showToast('Updated ✓');
+                } catch(e) {
+                    showToast('Update failed', true);
+                    chk.checked = !val; // revert
+                    if (local) local[field] = !val;
+                }
+            });
+        });
+
+        // Edit listeners
+        listEl.querySelectorAll('.btn-edit').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const item = menuItems.find(m => m.id === btn.dataset.id);
+                if (item) openModal(item);
+            });
+        });
+
+        // Delete listeners
+        listEl.querySelectorAll('.btn-del').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                if (!confirm('Delete this item? This cannot be undone.')) return;
+                btn.disabled = true;
+                try {
+                    await deleteDoc(doc(db, 'cafes/cafe1/menu', btn.dataset.id));
+                    menuItems = menuItems.filter(m => m.id !== btn.dataset.id);
+                    renderMenuTable();
+                    showToast('Item deleted');
+                } catch(e) {
+                    showToast('Delete failed', true);
+                    btn.disabled = false;
+                }
+            });
+        });
+    }
+
+    // ── Modal helpers ──────────────────────────────────────────
+    function openModal(item) {
+        editingId = item ? item.id : null;
+        document.getElementById('modal-title').textContent = item ? 'Edit Item' : 'Add Item';
+        document.getElementById('f-emoji').value    = item?.emoji    || '';
+        document.getElementById('f-name').value     = item?.name     || '';
+        document.getElementById('f-price').value    = item?.price    != null ? item.price : '';
+        document.getElementById('f-category').value = item?.category || '';
+        document.getElementById('f-website').value  = item?.showOnWebsite  !== false ? 'true' : 'false';
+        document.getElementById('f-qr').value       = item?.orderableViaQR !== false ? 'true' : 'false';
+        document.getElementById('f-soldout').value  = item?.soldOut ? 'true' : 'false';
+        document.getElementById('item-modal').classList.add('show');
+        document.getElementById('f-name').focus();
+    }
+
+    function closeModal() {
+        document.getElementById('item-modal').classList.remove('show');
+        editingId = null;
+    }
+
+    async function saveItem() {
+        const name     = document.getElementById('f-name').value.trim();
+        const priceRaw = parseFloat(document.getElementById('f-price').value);
+        if (!name) { showToast('Name is required', true); return; }
+        if (isNaN(priceRaw) || priceRaw < 0) { showToast('Enter a valid price', true); return; }
+
+        const payload = {
+            name,
+            emoji:          document.getElementById('f-emoji').value.trim()    || '🍽️',
+            price:          priceRaw,
+            category:       document.getElementById('f-category').value.trim() || 'Others',
+            showOnWebsite:  document.getElementById('f-website').value === 'true',
+            orderableViaQR: document.getElementById('f-qr').value      === 'true',
+            soldOut:        document.getElementById('f-soldout').value  === 'true',
+        };
+
+        const saveBtn = document.getElementById('modal-save');
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
+
+        try {
+            if (editingId) {
+                await updateDoc(doc(db, 'cafes/cafe1/menu', editingId), payload);
+                const idx = menuItems.findIndex(m => m.id === editingId);
+                if (idx !== -1) menuItems[idx] = { id: editingId, ...payload };
+                showToast('Item updated ✓');
+            } else {
+                const ref = await addDoc(collection(db, 'cafes/cafe1/menu'), payload);
+                menuItems.push({ id: ref.id, ...payload });
+                showToast('Item added ✓');
+            }
+            menuItems.sort((a, b) => (a.category || '').localeCompare(b.category || '') || (a.name || '').localeCompare(b.name || ''));
+            renderMenuTable();
+            closeModal();
+        } catch(e) {
+            showToast('Save failed', true);
+        } finally {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save Item';
+        }
+    }
+
+    // XSS-safe escape
+    function esc(s) {
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // ══════════════════════════════════════════════════════════
+    // ── QR CODE MANAGER ─────────────────────────────────────────
+    // ══════════════════════════════════════════════════════════
+
+    function generateToken() {
+        return Math.random().toString(36).substring(2, 10);
+    }
+
+    function qrURL(tableNumber, token) {
+        // Build absolute URL relative to current origin
+        const base = window.location.origin + '/';
+        return `${base}menu.html?table=${tableNumber}&token=${token}`;
+    }
+
+    let qrTables = []; // local cache
+    let activeQRInstance = null;
+
+    function initQRManager() {
+        document.getElementById('btn-gen-tables').addEventListener('click', generateTables);
+        document.getElementById('qr-modal-close').addEventListener('click', closeQRModal);
+        document.getElementById('qr-modal').addEventListener('click', e => {
+            if (e.target === document.getElementById('qr-modal')) closeQRModal();
+        });
+        document.getElementById('qr-modal-dl').addEventListener('click', downloadQR);
+        loadTables();
+    }
+
+    // ── Load tables from Firestore ───────────────────────────────────
+    async function loadTables() {
+        const grid = document.getElementById('tables-grid');
+        grid.innerHTML = '<div class="qr-empty">Loading tables...</div>';
+        try {
+            const snap = await getDocs(collection(db, 'cafes/cafe1/tables'));
+            qrTables = snap.docs
+                .map(d => ({ id: d.id, ...d.data() }))
+                .sort((a, b) => (a.tableNumber || 0) - (b.tableNumber || 0));
+            renderTables();
+        } catch(e) {
+            grid.innerHTML = '<div class="qr-empty">⚠️ Failed to load tables.</div>';
+            showToast('Failed to load tables', true);
+        }
+    }
+
+    // ── Render table cards ────────────────────────────────────────
+    function renderTables() {
+        const grid = document.getElementById('tables-grid');
+        if (!qrTables.length) {
+            grid.innerHTML = '<div class="qr-empty">No tables yet. Generate some above!</div>';
+            return;
+        }
+        grid.innerHTML = '';
+        qrTables.forEach(t => {
+            const url = qrURL(t.tableNumber, t.token);
+            const card = document.createElement('div');
+            card.className = 'table-card';
+            card.innerHTML = `
+                <div class="table-card-header">
+                    <span class="table-num">🔲 Table ${t.tableNumber}</span>
+                </div>
+                <div class="table-token">${esc(t.token)}</div>
+                <div class="table-card-actions">
+                    <button class="btn-qr btn-view-qr" data-id="${t.id}">👁️ View QR</button>
+                    <button class="btn-qr btn-dl-qr"   data-id="${t.id}">⬇️ Download</button>
+                    <button class="btn-qr btn-regen"   data-id="${t.id}">🔄 Regen</button>
+                </div>`;
+
+            card.querySelector('.btn-view-qr').addEventListener('click', () => openQRModal(t));
+            card.querySelector('.btn-dl-qr').addEventListener('click',   () => downloadQRDirect(t));
+            card.querySelector('.btn-regen').addEventListener('click',   () => regenToken(t, card));
+
+            grid.appendChild(card);
+        });
+    }
+
+    // ── Generate tables ────────────────────────────────────────────
+    async function generateTables() {
+        const count = parseInt(document.getElementById('qr-table-count').value) || 0;
+        if (count < 1 || count > 100) {
+            showToast('Enter a number between 1 and 100', true); return;
+        }
+        if (!confirm(`This will create/overwrite table1 – table${count} in Firestore. Continue?`)) return;
+
+        const btn = document.getElementById('btn-gen-tables');
+        btn.disabled = true; btn.textContent = 'Generating...';
+
+        try {
+            const writes = [];
+            for (let i = 1; i <= count; i++) {
+                writes.push(
+                    setDoc(doc(db, 'cafes/cafe1/tables', `table${i}`), {
+                        tableNumber: i,
+                        token: generateToken(),
+                    })
+                );
+            }
+            await Promise.all(writes);
+            showToast(`✓ ${count} tables generated!`);
+            await loadTables();
+        } catch(e) {
+            showToast('Failed to generate tables', true);
+        } finally {
+            btn.disabled = false; btn.textContent = '⚙️ Generate Tables';
+        }
+    }
+
+    // ── Regenerate token ──────────────────────────────────────────
+    async function regenToken(table, card) {
+        if (!confirm(`Regenerate token for Table ${table.tableNumber}? The old QR will stop working.`)) return;
+        const btn = card.querySelector('.btn-regen');
+        btn.disabled = true;
+        const newToken = generateToken();
+        try {
+            await updateDoc(doc(db, 'cafes/cafe1/tables', table.id), { token: newToken });
+            table.token = newToken; // update local cache
+            card.querySelector('.table-token').textContent = newToken;
+            showToast(`Table ${table.tableNumber} token regenerated ✓`);
+        } catch(e) {
+            showToast('Failed to regenerate token', true);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    // ── QR Modal helpers ─────────────────────────────────────────
+    function openQRModal(table) {
+        const url = qrURL(table.tableNumber, table.token);
+        document.getElementById('qr-modal-table').textContent = `Table ${table.tableNumber}`;
+        document.getElementById('qr-modal-url').textContent   = url;
+
+        // Clear previous QR
+        const wrap = document.getElementById('qr-canvas-wrap');
+        wrap.innerHTML = '';
+        if (activeQRInstance) { try { activeQRInstance.clear(); } catch(e){} }
+
+        activeQRInstance = new QRCode(wrap, {
+            text:          url,
+            width:         200,
+            height:        200,
+            correctLevel:  QRCode.CorrectLevel.M,
+        });
+
+        document.getElementById('qr-modal').classList.add('show');
+    }
+
+    function closeQRModal() {
+        document.getElementById('qr-modal').classList.remove('show');
+    }
+
+    function getQRCanvas() {
+        return document.querySelector('#qr-canvas-wrap canvas') ||
+               document.querySelector('#qr-canvas-wrap img');
+    }
+
+    function downloadQR() {
+        const el = getQRCanvas();
+        if (!el) return;
+        const tableLabel = document.getElementById('qr-modal-table').textContent;
+        triggerDownload(el, tableLabel);
+    }
+
+    function downloadQRDirect(table) {
+        // Build a temporary off-screen QR, then download
+        const tmp = document.createElement('div');
+        tmp.style.cssText = 'position:fixed;left:-9999px;top:-9999px';
+        document.body.appendChild(tmp);
+        const qr = new QRCode(tmp, {
+            text:         qrURL(table.tableNumber, table.token),
+            width:        200,
+            height:       200,
+            correctLevel: QRCode.CorrectLevel.M,
+        });
+        // QRCode renders async via img on some browsers; short delay is safe
+        setTimeout(() => {
+            const el = tmp.querySelector('canvas') || tmp.querySelector('img');
+            if (el) triggerDownload(el, `Table ${table.tableNumber}`);
+            document.body.removeChild(tmp);
+        }, 120);
+    }
+
+    function triggerDownload(el, label) {
+        let dataURL;
+        if (el.tagName === 'CANVAS') {
+            dataURL = el.toDataURL('image/png');
+        } else {
+            // img — draw onto a canvas first
+            const c = document.createElement('canvas');
+            c.width = el.naturalWidth || el.width;
+            c.height = el.naturalHeight || el.height;
+            c.getContext('2d').drawImage(el, 0, 0);
+            dataURL = c.toDataURL('image/png');
+        }
+        const a = document.createElement('a');
+        a.href = dataURL;
+        a.download = `QR-${label.replace(/\s+/g,'-')}.png`;
+        a.click();
+    }
+</script>
+
+</body>
+</html>
