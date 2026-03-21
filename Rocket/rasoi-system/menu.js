@@ -31,9 +31,20 @@ function getURLParams() {
 async function validateQRToken(tableId, urlToken) {
   if (!tableId || !urlToken) return false;
   try {
-    const snap = await getDoc(doc(db, `cafes/cafe1/tables/${tableId}`));
-    if (!snap.exists()) return false;
-    return snap.data().token === urlToken;
+    const docId = "table" + tableId;
+    const snap = await getDoc(doc(db, "cafes", "cafe1", "tables", docId));
+    
+    if (!snap.exists()) {
+      console.log(`Debug: No document found for table ${docId}`);
+      return false;
+    }
+
+    const firestoreToken = snap.data().token;
+
+    console.log(`Debug: Fetched token from Firestore ->`, firestoreToken);
+    console.log(`Debug: URL token ->`, urlToken);
+
+    return firestoreToken === urlToken;
   } catch (e) {
     console.error('QR validation error:', e);
     return false;
