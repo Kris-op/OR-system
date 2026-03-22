@@ -16,6 +16,7 @@
             --red:     #ef4444;
             --blue:    #3b82f6;
             --yellow:  #eab308;
+            --purple:  #9b59b6;
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -119,23 +120,26 @@
         .logout-btn:hover { border-color: var(--red); color: var(--red); }
 
         /* Board */
-        .board-wrap { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); overflow: hidden; }
+        .board-wrap { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); overflow: hidden; }
         .column { display: flex; flex-direction: column; border-right: 2px solid var(--border); overflow: hidden; }
         .column:last-child { border-right: none; }
         .col-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 2px solid var(--border); flex-shrink: 0; }
         .col-header h2 { font-size: 1rem; font-weight: 800; }
         .col-count { font-size: 1rem; font-weight: 800; padding: 2px 12px; border-radius: 20px; }
 
-        .col-queue .col-header  { border-bottom-color: var(--blue); }
-        .col-queue .col-count   { background: rgba(59,130,246,.15); color: var(--blue); }
+        .col-new .col-header  { border-bottom-color: var(--blue); }
+        .col-new .col-count   { background: rgba(59,130,246,.15); color: var(--blue); }
         .col-cooking .col-header{ border-bottom-color: var(--yellow); }
         .col-cooking .col-count { background: rgba(234,179,8,.15); color: var(--yellow); }
         .col-ready .col-header  { border-bottom-color: var(--green); }
         .col-ready .col-count   { background: rgba(34,197,94,.15); color: var(--green); }
+        .col-delivered .col-header  { border-bottom-color: var(--purple); }
+        .col-delivered .col-count   { background: rgba(155,89,182,.15); color: var(--purple); }
 
-        .col-queue  .table-number { color: var(--blue); }
+        .col-new  .table-number { color: var(--blue); }
         .col-cooking .table-number{ color: var(--yellow); }
         .col-ready  .table-number { color: var(--green); }
+        .col-delivered .table-number { color: var(--purple); }
 
         .cards-scroll { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 
@@ -234,17 +238,21 @@
         </div>
     </div>
     <div class="board-wrap">
-        <div class="column col-queue">
-            <div class="col-header"><h2>🔵 Queue</h2><span class="col-count" id="count-new">0</span></div>
+        <div class="column col-new">
+            <div class="col-header"><h2>🆕 New</h2><span class="col-count" id="count-new">0</span></div>
             <div class="cards-scroll" id="col-new"></div>
         </div>
         <div class="column col-cooking">
-            <div class="col-header"><h2>🟡 Cooking</h2><span class="col-count" id="count-cooking">0</span></div>
+            <div class="col-header"><h2>🍳 Cooking</h2><span class="col-count" id="count-cooking">0</span></div>
             <div class="cards-scroll" id="col-cooking"></div>
         </div>
         <div class="column col-ready">
-            <div class="col-header"><h2>🟢 Ready</h2><span class="col-count" id="count-ready">0</span></div>
+            <div class="col-header"><h2>✅ Ready</h2><span class="col-count" id="count-ready">0</span></div>
             <div class="cards-scroll" id="col-ready"></div>
+        </div>
+        <div class="column col-delivered">
+            <div class="col-header"><h2>📦 Delivered</h2><span class="col-count" id="count-delivered">0</span></div>
+            <div class="cards-scroll" id="col-delivered"></div>
         </div>
     </div>
 </div>
@@ -294,18 +302,82 @@
 
 <!-- Firebase module loaded only AFTER PIN is accepted -->
 <script type="module">
-    import { db } from './firebase.js';
+    import { db } from "./firebase.js";
     import {
-        collection, onSnapshot, doc, updateDoc,
-        query, where, orderBy, Timestamp
+        collection,
+        onSnapshot,
+        doc,
+        updateDoc,
+        Timestamp
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-    // Expose to be called by plain script after login
-    window.loadKitchenModule = function() {
-        startListening();
+    window.onload = () => {
+        initKitchen();
     };
 
-    // ── Toast ──────────────────────────────────────────────────
+    // Need to keep the loadKitchenModule hook for the PIN script. 
+    window.loadKitchenModule = function() {
+        if (!window._kitchenInitialized) {
+            initKitchen();
+        }
+    };
+
+    function initKitchen() {
+        window._kitchenInitialized = true;
+        const ordersRef = collection(db, "cafes", "cafe1", "orders");
+
+        onSnapshot(ordersRef, (snapshot) => {
+            const orders = snapshot.docs.map(doc => ({
+                id: doc.id,
+                ...doc.data()
+            }));
+
+            console.log("🔥 Kitchen snapshot:", orders);
+
+            renderKitchen(orders);
+        }, (error) => {
+            console.error("❌ Kitchen listener error:", error);
+        });
+    }
+
+    function renderKitchen(orders) {
+        // Sort newest first
+        orders.sort((a, b) => {
+            const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(a.createdAt || 0);
+            const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt || 0);
+            return new Date(dateB) - new Date(dateA); 
+        });
+
+        const newOrders = orders.filter(o => o.status === "new");
+        const cooking = orders.filter(o => o.status === "cooking");
+        const ready = orders.filter(o => o.status === "ready");
+        const delivered = orders.filter(o => o.status === "delivered");
+
+        console.log("New:", newOrders);
+        console.log("Cooking:", cooking);
+        console.log("Ready:", ready);
+        console.log("Delivered:", delivered);
+
+        renderColumns({ new: newOrders, cooking: cooking, ready: ready, delivered: delivered });
+    }
+
+    // ── Status update functions ────────────────────────────────
+    async function startCooking(id) {
+        const ref = doc(db, "cafes", "cafe1", "orders", id);
+        await updateDoc(ref, { status: "cooking" });
+    }
+
+    async function markReady(id) {
+        const ref = doc(db, "cafes", "cafe1", "orders", id);
+        await updateDoc(ref, { status: "ready" });
+    }
+
+    async function markDelivered(id) {
+        const ref = doc(db, "cafes", "cafe1", "orders", id);
+        await updateDoc(ref, { status: "delivered" });
+    }
+
+    // ── Toast & Helpers ─────────────────────────────────────
     let toastTimer;
     function showToast(msg, type) {
         const t = document.getElementById('toast');
@@ -316,12 +388,12 @@
         toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
     }
 
-    // ── Time helpers ───────────────────────────────────────────
     function minutesSince(ts) {
         if (!ts) return 0;
         const d = ts instanceof Timestamp ? ts.toDate() : new Date(ts);
         return Math.floor((Date.now() - d.getTime()) / 60000);
     }
+    
     function formatTime(ts) {
         if (!ts) return '';
         const m = minutesSince(ts);
@@ -329,41 +401,11 @@
         if (m < 60) return m + 'm ago';
         return Math.floor(m/60) + 'h ' + (m%60) + 'm ago';
     }
+    
     function timeBadgeClass(mins) {
         if (mins >= 10) return 'alert';
         if (mins >= 5)  return 'warn';
         return '';
-    }
-
-    // ── Firestore actions ──────────────────────────────────────
-    async function startCooking(orderId, btn) {
-        btn.disabled = true;
-        try {
-            await updateDoc(doc(db, 'cafes/cafe1/orders', orderId), {
-                status: 'cooking',
-                cookingStartedAt: Timestamp.now(),
-                updatedAt: Timestamp.now()
-            });
-            showToast('Cooking started 🍳');
-        } catch(e) {
-            showToast('Update failed', 'err');
-            btn.disabled = false;
-        }
-    }
-
-    async function markReady(orderId, btn) {
-        btn.disabled = true;
-        try {
-            await updateDoc(doc(db, 'cafes/cafe1/orders', orderId), {
-                status: 'ready',
-                readyAt: Timestamp.now(),
-                updatedAt: Timestamp.now()
-            });
-            showToast('Order ready ✅');
-        } catch(e) {
-            showToast('Update failed', 'err');
-            btn.disabled = false;
-        }
     }
 
     // ── Card renderer ──────────────────────────────────────────
@@ -382,6 +424,8 @@
             actionBtn = '<button class="action-btn btn-start" data-id="' + order.id + '">🍳 Start Cooking</button>';
         } else if (order.status === 'cooking') {
             actionBtn = '<button class="action-btn btn-ready" data-id="' + order.id + '">✅ Mark Ready</button>';
+        } else if (order.status === 'ready') {
+            actionBtn = '<button class="action-btn btn-deliver" style="background: var(--purple); color: #fff;" data-id="' + order.id + '">📦 Mark Delivered</button>';
         }
 
         card.innerHTML =
@@ -396,7 +440,14 @@
         const btn = card.querySelector('.action-btn');
         if (btn) {
             btn.addEventListener('click', function() {
-                order.status === 'new' ? startCooking(order.id, btn) : markReady(order.id, btn);
+                btn.disabled = true;
+                if (order.status === 'new') {
+                    startCooking(order.id).then(() => showToast('Cooking started 🍳')).catch(e => { console.error(e); showToast('Fail', 'err'); btn.disabled=false; });
+                } else if (order.status === 'cooking') {
+                    markReady(order.id).then(() => showToast('Order ready ✅')).catch(e => { console.error(e); showToast('Fail', 'err'); btn.disabled=false; });
+                } else if (order.status === 'ready') {
+                    markDelivered(order.id).then(() => showToast('Order delivered 📦')).catch(e => { console.error(e); showToast('Fail', 'err'); btn.disabled=false; });
+                }
             });
         }
         return card;
@@ -405,9 +456,10 @@
     // ── Render columns ─────────────────────────────────────────
     function renderColumns(grouped) {
         var defs = {
-            new:     { el: 'col-new',     count: 'count-new' },
-            cooking: { el: 'col-cooking', count: 'count-cooking' },
-            ready:   { el: 'col-ready',   count: 'count-ready' }
+            new:       { el: 'col-new',       count: 'count-new' },
+            cooking:   { el: 'col-cooking',   count: 'count-cooking' },
+            ready:     { el: 'col-ready',     count: 'count-ready' },
+            delivered: { el: 'col-delivered', count: 'count-delivered' }
         };
         for (var status in defs) {
             var orders = grouped[status] || [];
@@ -420,23 +472,6 @@
                 orders.forEach(o => el.appendChild(makeCard(o)));
             }
         }
-    }
-
-    // ── Real-time listener ─────────────────────────────────────
-    function startListening() {
-        const q = query(
-            collection(db, 'cafes/cafe1/orders'),
-            where('status', 'in', ['new', 'cooking', 'ready']),
-            orderBy('createdAt', 'asc')
-        );
-        onSnapshot(q, snap => {
-            const grouped = { new: [], cooking: [], ready: [] };
-            snap.forEach(d => {
-                const o = { id: d.id, ...d.data() };
-                if (grouped[o.status]) grouped[o.status].push(o);
-            });
-            renderColumns(grouped);
-        });
     }
 </script>
 

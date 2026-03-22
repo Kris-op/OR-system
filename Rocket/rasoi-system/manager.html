@@ -218,10 +218,10 @@
 
         .board {
             display: grid;
-            grid-template-columns: repeat(4, minmax(280px, 1fr));
+            grid-template-columns: repeat(5, minmax(280px, 1fr));
             gap: 16px;
             align-items: start;
-            min-width: 900px;
+            min-width: 1200px;
         }
 
         .column {
@@ -1015,34 +1015,22 @@
         setTimeout(() => t.classList.remove('show'), 3000);
     }
 
-    // ── Status Flow ────────────────────────────────────────────
-    const STATUSES   = ['new', 'cooking', 'ready', 'delivered'];
+    // ── Status Flow & Helper ───────────────────────────────────
+    const STATUSES   = ['new', 'cooking', 'ready', 'delivered', 'cancelled'];
     const STATUS_LABELS = {
         new: '🆕 New', cooking: '🍳 Cooking',
-        ready: '✅ Ready', delivered: '📦 Delivered'
+        ready: '✅ Ready', delivered: '📦 Delivered', cancelled: '❌ Cancelled'
     };
-    const NEXT_LABEL = {
-        new: '🍳 Cook', cooking: '✅ Ready', ready: '📦 Done'
-    };
-    const NEXT_STATUS = { new: 'cooking', cooking: 'ready', ready: 'delivered' };
 
     // ── Firestore Actions ──────────────────────────────────────
-    async function moveToNext(orderId, currentStatus) {
-        const next = NEXT_STATUS[currentStatus];
-        if (!next) return;
-        await updateDoc(doc(db, "cafes/cafe1/orders", orderId), {
-            status: next,
+    async function updateStatus(orderId, newStatus) {
+        console.log("Updating order:", orderId, newStatus);
+        const ref = doc(db, "cafes", "cafe1", "orders", orderId);
+        await updateDoc(ref, { 
+            status: newStatus,
             updatedAt: Timestamp.now()
         });
-        showToast(`Order moved to ${next}`);
-    }
-
-    async function cancelOrder(orderId) {
-        await updateDoc(doc(db, "cafes/cafe1/orders", orderId), {
-            status: 'cancelled',
-            updatedAt: Timestamp.now()
-        });
-        showToast('Order cancelled', true);
+        showToast(`Order status updated to ${newStatus}`);
     }
 
     // ── Time Ago ───────────────────────────────────────────────
@@ -1064,8 +1052,27 @@
             `<li><span class="item-name">${i.emoji || ''} ${i.name}</span><span>×${i.quantity}</span></li>`
         ).join('');
 
-        const next = NEXT_STATUS[order.status];
-        const canCancel = ['new','cooking','ready'].includes(order.status);
+        let actionsHtml = '';
+        if (order.status === 'new') {
+            actionsHtml += `<button class="btn btn-next" data-id="${order.id}" data-action="cooking">Forward ➡️</button>`;
+        }
+        if (order.status === 'cooking') {
+            actionsHtml += `<button class="btn btn-cancel" data-id="${order.id}" data-action="new">⬅️ Back</button>`;
+            actionsHtml += `<button class="btn btn-next" data-id="${order.id}" data-action="ready">Forward ➡️</button>`;
+        }
+        if (order.status === 'ready') {
+            actionsHtml += `<button class="btn btn-cancel" data-id="${order.id}" data-action="cooking">⬅️ Back</button>`;
+            actionsHtml += `<button class="btn btn-next" data-id="${order.id}" data-action="delivered" style="background: var(--blue);">Forward ➡️</button>`;
+        }
+        if (order.status === 'delivered') {
+            actionsHtml += `<button class="btn btn-cancel" data-id="${order.id}" data-action="ready">⬅️ Back</button>`;
+        }
+        if (['new', 'cooking', 'ready'].includes(order.status)) {
+            actionsHtml += `<button class="btn btn-cancel" data-id="${order.id}" data-action="cancelled">Cancel ❌</button>`;
+        }
+        if (order.status === 'cancelled') {
+            actionsHtml += `<button class="btn btn-next" data-id="${order.id}" data-action="new">Restore ↩️</button>`;
+        }
 
         div.innerHTML = `
             <div class="card-top">
@@ -1079,32 +1086,25 @@
             <ul class="card-items">${items}</ul>
             <div class="card-footer">
                 <span class="order-total">₹${(order.total || 0).toFixed(2)}</span>
-                <div class="card-actions">
-                    ${next ? `<button class="btn btn-next" data-id="${order.id}" data-status="${order.status}">${NEXT_LABEL[order.status]}</button>` : ''}
-                    ${canCancel ? `<button class="btn btn-cancel" data-id="${order.id}" data-action="cancel">✕</button>` : ''}
+                <div class="card-actions" style="flex-wrap: wrap;">
+                    ${actionsHtml}
                 </div>
             </div>
         `;
 
-        // Events
-        const nBtn = div.querySelector('.btn-next');
-        if (nBtn) {
-            nBtn.addEventListener('click', async () => {
-                nBtn.disabled = true;
-                try { await moveToNext(nBtn.dataset.id, nBtn.dataset.status); }
-                catch(e) { showToast('Failed', true); nBtn.disabled = false; }
+        div.querySelectorAll('.card-actions .btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                btn.disabled = true;
+                const action = btn.dataset.action;
+                const id = btn.dataset.id;
+                try {
+                    await updateStatus(id, action);
+                } catch(e) {
+                    showToast('Failed to update', true);
+                    btn.disabled = false;
+                }
             });
-        }
-
-        const cBtn = div.querySelector('.btn-cancel');
-        if (cBtn) {
-            cBtn.addEventListener('click', async () => {
-                if (!confirm('Cancel this order?')) return;
-                cBtn.disabled = true;
-                try { await cancelOrder(cBtn.dataset.id); }
-                catch(e) { showToast('Failed', true); cBtn.disabled = false; }
-            });
-        }
+        });
 
         return div;
     }
@@ -1156,14 +1156,25 @@
 
     // ── Real-time Listener ─────────────────────────────────────
     function startListening() {
-        const q = query(
-            collection(db, "cafes/cafe1/orders"),
-            orderBy("createdAt", "desc")
+        window._managerUnsub = onSnapshot(
+            collection(db, "cafes", "cafe1", "orders"),
+            (snapshot) => {
+                const orders = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+                
+                console.log("Snapshot received:", orders);
+
+                orders.sort((a, b) => {
+                    const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : a.createdAt;
+                    const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : b.createdAt;
+                    return new Date(dateB) - new Date(dateA);
+                });
+
+                renderBoard(orders);
+            }
         );
-        window._managerUnsub = onSnapshot(q, (snap) => {
-            const orders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-            renderBoard(orders);
-        });
     }
 
     // ══════════════════════════════════════════════════════════
