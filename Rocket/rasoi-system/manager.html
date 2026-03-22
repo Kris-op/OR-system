@@ -803,6 +803,7 @@
         <button class="tab-btn active" data-tab="orders">📋 Orders</button>
         <button class="tab-btn" data-tab="menu-editor">🍽️ Menu Editor</button>
         <button class="tab-btn" data-tab="qr-manager">📲 QR Codes</button>
+        <button class="tab-btn" data-tab="daily-sales">📈 Daily Sales</button>
     </div>
 
     <!-- ── TAB: ORDERS ──────────────────────────────────────────── -->
@@ -870,6 +871,49 @@
             </div>
         </div>
     </div><!-- /tab-qr-manager -->
+
+    <!-- ── TAB: DAILY SALES ─────────────────────────────────────── -->
+    <div class="tab-panel" id="tab-daily-sales">
+        <div class="sales-area" style="padding: 20px;">
+            <div class="sales-toolbar" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="font-size: 1.5rem; color: var(--text-dark, #fff);">📈 Daily Sales Summary</h2>
+                <div class="sales-toggle">
+                    <label style="cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--text-muted, #ccc);">
+                        <input type="checkbox" id="sales-all-time" style="width: 18px; height: 18px; accent-color: var(--blue, #3498db);" />
+                        <span>View All Time</span>
+                    </label>
+                </div>
+            </div>
+            
+            <div class="stats-bar" style="margin-bottom: 20px; display: flex; gap: 20px;">
+                <div class="stat-cell s-revenue" style="flex: 1; padding: 20px; text-align: center;">
+                    <div class="stat-label">💰 Revenue</div>
+                    <div class="stat-value" id="ds-revenue" style="color: var(--green, #2ecc71); font-size: 2rem;">₹0</div>
+                </div>
+                <div class="stat-cell s-delivered" style="flex: 1; padding: 20px; text-align: center;">
+                    <div class="stat-label">🧾 Printed Bills</div>
+                    <div class="stat-value" id="ds-count" style="font-size: 2rem;">0</div>
+                </div>
+            </div>
+
+            <div class="sales-table-wrap" style="background: var(--surface, #1e222d); border: 1px solid var(--border, #2a2e42); border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.2);">
+                <table class="menu-table" id="sales-table" style="width: 100%; border-collapse: collapse; text-align: left;">
+                    <thead>
+                        <tr style="background: var(--bg-color, #111318); border-bottom: 2px solid var(--border, #2a2e42);">
+                            <th style="padding: 16px 20px; color: var(--text-muted, #94a3b8); font-weight: 600;">Bill No.</th>
+                            <th style="padding: 16px 20px; color: var(--text-muted, #94a3b8); font-weight: 600;">Time</th>
+                            <th style="padding: 16px 20px; color: var(--text-muted, #94a3b8); font-weight: 600;">Customer</th>
+                            <th style="padding: 16px 20px; color: var(--text-muted, #94a3b8); font-weight: 600; text-align: center;">Table</th>
+                            <th style="padding: 16px 20px; color: var(--text-muted, #94a3b8); font-weight: 600; text-align: right;">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sales-list">
+                        <tr><td colspan="5" style="text-align: center; padding: 30px; color: var(--text-muted, #888);">No printed bills found.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div><!-- /tab-daily-sales -->
 </div><!-- /dashboard -->
 
 <!-- QR Preview Modal -->
@@ -1043,6 +1087,101 @@
         return `${Math.floor(s/3600)}h ago`;
     }
 
+    // ── Print Bill ─────────────────────────────────────────────
+    async function printBill(order) {
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+            showToast("Please allow popups for printing", true);
+            return;
+        }
+
+        const itemsHtml = (order.items || []).map(i => 
+            `<tr>
+                <td style="padding: 4px 0;">${esc(i.name)}</td>
+                <td style="padding: 4px 0; text-align: center;">${i.quantity}</td>
+                <td style="padding: 4px 0; text-align: right;">₹${(i.price * i.quantity).toFixed(2)}</td>
+            </tr>`
+        ).join('');
+
+        const d = order.createdAt instanceof Timestamp ? order.createdAt.toDate() : new Date(order.createdAt);
+        const dateStr = d.toLocaleString();
+
+        const html = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Bill #${order.id.slice(-6).toUpperCase()}</title>
+                <style>
+                    body {
+                        font-family: 'Courier New', Courier, monospace;
+                        color: #000;
+                        background: #fff;
+                        padding: 20px;
+                        max-width: 300px;
+                        margin: 0 auto;
+                    }
+                    h1 { text-align: center; font-size: 1.5rem; margin-bottom: 5px; }
+                    .info { margin-bottom: 15px; font-size: 0.9rem; }
+                    .info div { padding: 2px 0; }
+                    table { width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 0.9rem; }
+                    th { border-bottom: 1px dashed #000; padding-bottom: 5px; text-align: left; }
+                    th.qty { text-align: center; }
+                    th.price { text-align: right; }
+                    td { font-size: 0.9rem; }
+                    .total { text-align: right; font-weight: bold; border-top: 1px dashed #000; padding-top: 5px; font-size: 1rem; }
+                    .footer { text-align: center; margin-top: 20px; font-size: 0.8rem; border-top: 1px dashed #000; padding-top: 10px; }
+                    @media print {
+                        body { width: 100%; max-width: none; margin: 0; padding: 0; }
+                    }
+                </style>
+            </head>
+            <body>
+                <h1>Rasoi Cafe</h1>
+                <div class="info">
+                    <div><strong>Order ID:</strong> #${order.id.slice(-6).toUpperCase()}</div>
+                    <div><strong>Customer:</strong> ${esc(order.customer || 'Guest')}</div>
+                    <div><strong>Table:</strong> ${order.table || '—'}</div>
+                    <div><strong>Date:</strong> ${dateStr}</div>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Item</th>
+                            <th class="qty">Qty</th>
+                            <th class="price">Price</th>
+                        </tr>
+                    </thead>
+                    <tbody>${itemsHtml}</tbody>
+                </table>
+                <div class="total">Total: ₹${(order.total || 0).toFixed(2)}</div>
+                <div class="footer">Thank you for visiting!</div>
+                <script>
+                    window.onload = function() {
+                        window.print();
+                        setTimeout(function() { window.close(); }, 500);
+                    };
+                <\/script>
+            </body>
+            </html>
+        `;
+
+        printWindow.document.write(html);
+        printWindow.document.close();
+
+        // Mark as printed in Firestore
+        if (!order.printed) {
+            try {
+                await updateDoc(doc(db, "cafes", "cafe1", "orders", order.id), {
+                    printed: true,
+                    printedAt: Timestamp.now()
+                });
+            } catch(e) {
+                console.error("Failed to mark order as printed:", e);
+                showToast("Failed to mark bill as printed", true);
+            }
+        }
+    }
+
     // ── Render an order card ───────────────────────────────────
     function makeCard(order) {
         const div = document.createElement('div');
@@ -1073,6 +1212,10 @@
         if (order.status === 'cancelled') {
             actionsHtml += `<button class="btn btn-next" data-id="${order.id}" data-action="new">Restore ↩️</button>`;
         }
+        
+        // Print Bill button
+        actionsHtml += `<button class="btn" data-id="${order.id}" data-action="print" style="background: #e2e8f0; color: #1e293b; border: 1px solid #cbd5e1;">🖨️ Print</button>`;
+
 
         div.innerHTML = `
             <div class="card-top">
@@ -1094,9 +1237,15 @@
 
         div.querySelectorAll('.card-actions .btn').forEach(btn => {
             btn.addEventListener('click', async () => {
-                btn.disabled = true;
                 const action = btn.dataset.action;
                 const id = btn.dataset.id;
+                
+                if (action === 'print') {
+                    printBill(order);
+                    return;
+                }
+
+                btn.disabled = true;
                 try {
                     await updateStatus(id, action);
                 } catch(e) {
@@ -1155,7 +1304,17 @@
     }
 
     // ── Real-time Listener ─────────────────────────────────────
+    let allOrdersData = []; // Store to re-render when toggle is flipped
+
     function startListening() {
+        const toggle = document.getElementById('sales-all-time');
+        if (toggle && !toggle.hasAttribute('data-listener-attached')) {
+            toggle.addEventListener('change', () => {
+                renderSales(allOrdersData);
+            });
+            toggle.setAttribute('data-listener-attached', 'true');
+        }
+
         window._managerUnsub = onSnapshot(
             collection(db, "cafes", "cafe1", "orders"),
             (snapshot) => {
@@ -1172,9 +1331,71 @@
                     return new Date(dateB) - new Date(dateA);
                 });
 
+                allOrdersData = orders;
                 renderBoard(orders);
+                renderSales(orders);
             }
         );
+    }
+
+    // ── Render Daily Sales ─────────────────────────────────────
+    function renderSales(orders) {
+        const isAllTime = document.getElementById('sales-all-time')?.checked;
+        
+        // Filter out only printed bills
+        const printedOrders = orders.filter(o => o.printed === true);
+        
+        // Date filtering if not 'all time'
+        let targetOrders = printedOrders;
+        if (!isAllTime) {
+            const today = new Date();
+            const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+            
+            targetOrders = printedOrders.filter(o => {
+                if (!o.printedAt) return false;
+                const pt = o.printedAt instanceof Timestamp ? o.printedAt.toDate().getTime() : new Date(o.printedAt).getTime();
+                return pt >= startOfDay;
+            });
+        }
+
+        let revenue = 0;
+        targetOrders.forEach(o => revenue += o.total || 0);
+
+        // Update stats
+        const revEl = document.getElementById('ds-revenue');
+        if (revEl) revEl.textContent = `₹${revenue.toFixed(0)}`;
+        const countEl = document.getElementById('ds-count');
+        if (countEl) countEl.textContent = targetOrders.length;
+
+        // Render Table
+        const tbody = document.getElementById('sales-list');
+        if (!tbody) return;
+
+        if (targetOrders.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 30px; color: var(--text-muted, #888);">No printed bills found.</td></tr>';
+            return;
+        }
+
+        // Sort descending by printedAt
+        targetOrders.sort((a, b) => {
+            const tA = a.printedAt instanceof Timestamp ? a.printedAt.toDate().getTime() : new Date(a.printedAt).getTime();
+            const tB = b.printedAt instanceof Timestamp ? b.printedAt.toDate().getTime() : new Date(b.printedAt).getTime();
+            return tB - tA;
+        });
+
+        tbody.innerHTML = targetOrders.map(o => {
+            const pt = o.printedAt instanceof Timestamp ? o.printedAt.toDate() : new Date(o.printedAt);
+            const timeStr = pt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            return `
+                <tr style="border-bottom: 1px solid var(--border, #2a2e42); background: var(--surface, #1e222d);">
+                    <td style="padding: 16px 20px; font-weight: bold; color: var(--text-dark, #fff);">#${o.id.slice(-6).toUpperCase()}</td>
+                    <td style="padding: 16px 20px; color: var(--text-muted, #94a3b8);">${timeStr}</td>
+                    <td style="padding: 16px 20px; color: var(--text-dark, #fff);">${esc(o.customer || 'Guest')}</td>
+                    <td style="padding: 16px 20px; text-align: center; color: var(--text-dark, #fff);">${o.table || '—'}</td>
+                    <td style="padding: 16px 20px; font-weight: bold; color: var(--green, #2ecc71); text-align: right;">₹${(o.total || 0).toFixed(2)}</td>
+                </tr>
+            `;
+        }).join('');
     }
 
     // ══════════════════════════════════════════════════════════
